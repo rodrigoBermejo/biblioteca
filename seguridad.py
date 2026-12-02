@@ -2,13 +2,14 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 from basedatos import obtener_sesion
+from configuracion import leer_variable
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from modelos import Bibliotecario
 from sqlalchemy.orm import Session
 
-CLAVE_SECRETA = "CAMBIAESTEVALORDELUGAR"
+CLAVE_SECRETA = leer_variable("CLAVE_SECRETA")
 ALGORITMO = "HS256"
 MINUTOS_VIGENCIA = 30
 

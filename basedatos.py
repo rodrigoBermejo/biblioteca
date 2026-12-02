@@ -1,8 +1,9 @@
+from configuracion import leer_variable
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-URL_BASE_DE_DATOS = "postgresql+psycopg://postgres:postgres@localhost:5432/biblioteca"
+URL_BASE_DE_DATOS = leer_variable("URL_BASE_DE_DATOS")
 
 motor = create_engine(URL_BASE_DE_DATOS)
 Sesion = sessionmaker(bind=motor)
