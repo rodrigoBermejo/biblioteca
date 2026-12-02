@@ -1,6 +1,13 @@
 from app.basedatos import obtener_sesion
 from app.catalogo import Catalogo
-from app.esquemas import LibroActualizar, LibroCrear, LibroLeer, Token
+from app.esquemas import (
+    AutorLeer,
+    EditorialLeer,
+    LibroActualizar,
+    LibroCrear,
+    LibroLeer,
+    Token,
+)
 from app.excepciones import LibroNoEncontradoError
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
@@ -108,3 +115,13 @@ def borrar_libro(
         )
     sesion.delete(libro)
     sesion.commit()
+
+
+@app.get("/autores", response_model=list[AutorLeer])
+def listar_autores(sesion: Session = Depends(obtener_sesion)):
+    return sesion.query(Autor).order_by(Autor.id).all()
+
+
+@app.get("/editoriales", response_model=list[EditorialLeer])
+def listar_editoriales(sesion: Session = Depends(obtener_sesion)):
+    return sesion.query(Editorial).order_by(Editorial.id).all()
