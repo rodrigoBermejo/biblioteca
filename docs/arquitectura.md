@@ -4,7 +4,7 @@ Todo el código de la API vive en el paquete `backend/app/`. Cada módulo solo i
 debajo de él en esta cadena:
 
 ```
-configuracion.py      lee .env
+config.py             lee .env
       │
 basedatos.py          motor, Sesion, Base, obtener_sesion()
       │
@@ -17,17 +17,38 @@ modelos.py            Autor, Editorial, Libro, Usuario, Prestamo, Bibliotecario
 api.py                las rutas de FastAPI
 ```
 
-Fuera del paquete, en `backend/`, hay tres cosas que también lo usan: `semilla.py` (los datos de
-demo), `tests/` (las pruebas) y `alembic/env.py` (las migraciones, que necesitan ver `app.modelos`).
+Fuera del paquete, en `backend/`, hay cosas que también lo usan:
+
+- `semilla.py` — los datos de demo. `sembrar(sesion)` siembra el catálogo solo si no hay libros, y a
+  la bibliotecaria del `.env` solo si no existe.
+- `preparacion.py` — `preparar_base(url)`: crea la base si falta, le aplica las migraciones y la
+  siembra. Lo usan `iniciar.py` (con la base de desarrollo) y `tests/conftest.py` (con la de pruebas).
+- `alembic/env.py` — las migraciones, que necesitan ver `app.modelos`.
+- `tests/` — las pruebas.
+
+Y en la raíz, `iniciar.py` junta todo: revisa el `.env`, prepara la base y levanta uvicorn.
+
+## Las dos bases
+
+| Base | Variable | La usa |
+|---|---|---|
+| Desarrollo (`biblioteca`) | `URL_BASE_DE_DATOS` | la API, `iniciar.py`, `semilla.py` y `alembic` desde la terminal |
+| Pruebas (`biblioteca_pruebas`) | `URL_BASE_DE_PRUEBAS` | pytest, a través de `tests/conftest.py` |
+
+Cada prueba trabaja dentro de una transacción que se deshace al terminar, así que la base de pruebas
+solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se niega a correr.
 
 ## Qué hace cada módulo
 
-- **`configuracion.py`** — carga `backend/.env` y ofrece `leer_variable(nombre)`, que truena con un
-  mensaje claro si falta una variable. Ahí viven la URL de la base, la clave del JWT y la contraseña
-  de la bibliotecaria; ninguna está en el código.
+- **`config.py`** — la clase `Configuracion` hereda de `BaseSettings` (pydantic-settings) y lee
+  `backend/.env`. Cada variable tiene tipo: `MINUTOS_VIGENCIA` tiene que ser un número y
+  `CLAVE_SECRETA` medir al menos 32 caracteres. Si algo falta o está mal, truena diciendo qué
+  variable revisar. El resto del código usa el objeto `configuracion`; ningún secreto está escrito
+  en el código.
 - **`basedatos.py`** — crea el motor de SQLAlchemy, la fábrica de sesiones `Sesion` y la clase `Base`
   de la que heredan los modelos. `obtener_sesion()` abre una sesión por cada petición y la cierra al
-  terminar; FastAPI la inyecta con `Depends`.
+  terminar; FastAPI la inyecta con `Depends`. También sabe crear una base (`crear_base_si_no_existe`)
+  y borrarla (`borrar_base`, que nunca toca las bases del sistema de PostgreSQL).
 - **`modelos.py`** — las tablas. Un `Prestamo` une a un `Usuario` con un `Libro`; las listas
   `usuario.libros` y `libro.usuarios` son de solo lectura, así que un préstamo se crea instanciando
   `Prestamo`.
@@ -35,7 +56,7 @@ demo), `tests/` (las pruebas) y `alembic/env.py` (las migraciones, que necesitan
   `LibroNoEncontradoError` en vez de devolver `None`.
 - **`esquemas.py`** — lo que la API acepta y devuelve. `LibroActualizar` hereda de `LibroCrear`, por
   eso `PUT` reemplaza el libro completo.
-- **`seguridad.py`** — guarda contraseñas con bcrypt, firma tokens JWT de 30 minutos y define
+- **`seguridad.py`** — guarda contraseñas con bcrypt, firma tokens JWT que duran `MINUTOS_VIGENCIA` y define
   `bibliotecario_actual`, la dependencia que exige un token válido.
 - **`api.py`** — las rutas, y la traducción de errores de dominio a códigos HTTP.
 

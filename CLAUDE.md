@@ -30,47 +30,55 @@ mensajes de error con acentos.
 
 ## Comandos
 
-Estructura: en la raíz solo van `CLAUDE.md`, `README.md`, `.gitignore` y `docs/`; todo el código vive
-en `backend/`. El código de la API es el paquete `backend/app/` y se importa como `from app.basedatos
-import ...`.
+Estructura: en la raíz van `iniciar.py`, `CLAUDE.md`, `README.md`, `.gitignore` y `docs/`; el resto
+del código vive en `backend/`. El código de la API es el paquete `backend/app/` y se importa como
+`from app.basedatos import ...`. El entorno virtual es `.venv/` en la raíz.
 
-Todo se corre **desde `backend/`**: `alembic.ini` usa `prepend_sys_path = .`, `pytest.ini` usa
-`pythonpath = .` y `configuracion.py` encuentra `backend/.env` buscando hacia arriba desde `app/`.
+La configuración vive en `backend/.env` (plantilla: `backend/.env.example`) y se lee con
+pydantic-settings en `backend/app/config.py`. Las rutas son absolutas (`config.RUTA_ENV`,
+`alembic.ini` con `prepend_sys_path = %(here)s`), así que nada depende de la carpeta desde la que
+se corra.
 
 ```bash
-cd backend
 py -3.14 -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-cp .env.example .env    # y llena URL_BASE_DE_DATOS, CLAVE_SECRETA y CONTRASENA_BIBLIOTECARIA
+.venv/Scripts/python.exe -m pip install -r backend/requirements.txt
 
 # PostgreSQL corre en Docker: contenedor dbs-postgres (postgres:18) en localhost:5432.
-# El mismo servidor tiene otras bases (por ejemplo "app"); esta API solo usa "biblioteca".
-# app.basedatos.crear_base_si_no_existe() crea la base si falta.
-.venv/Scripts/alembic.exe upgrade head
-.venv/Scripts/alembic.exe upgrade head --sql      # ver el SQL sin tocar la base
-.venv/Scripts/alembic.exe revision --autogenerate -m "descripcion"
+# El mismo servidor tiene otras bases (por ejemplo "app"); esta API usa "biblioteca" (desarrollo)
+# y "biblioteca_pruebas" (pytest). Las dos se crean solas.
+.venv/Scripts/python.exe iniciar.py                # crea/migra/siembra la base y levanta la API en :8000
+.venv/Scripts/python.exe iniciar.py --desde-cero   # borra la base de desarrollo antes (pide escribir su nombre)
 
-.venv/Scripts/python.exe semilla.py                        # siembra catálogo y a Ximena; se puede repetir
-.venv/Scripts/python.exe -m uvicorn app.api:app --reload   # docs interactivas en /docs
+.venv/Scripts/python.exe -m pytest backend         # toda la suite, desde la raíz
+.venv/Scripts/python.exe -m pytest backend -k login
 
-.venv/Scripts/python.exe -m pytest                         # toda la suite
-.venv/Scripts/python.exe -m pytest -k login                # pruebas cuyo nombre contiene "login"
+# Alembic a mano, desde backend/ (usa URL_BASE_DE_DATOS):
+cd backend
+../.venv/Scripts/alembic.exe upgrade head --sql    # ver el SQL sin tocar la base
+../.venv/Scripts/alembic.exe revision --autogenerate -m "descripcion"
 ```
 
-Las pruebas (`backend/tests/test_api.py`) corren contra la base `biblioteca` real, ya migrada. Cada
-prueba abre una transacción, crea sus propios datos (autora, editorial, 3 libros y una bibliotecaria
-de pruebas), reemplaza `obtener_sesion` por esa sesión y al final la deshace: la base queda igual.
-Ninguna prueba supone cuántos libros hay en la base. No hay linter configurado.
+Pruebas: `backend/tests/conftest.py` tiene un fixture de sesión `motor_de_pruebas` (autouse) que
+antes de la primera prueba llama a `preparacion.preparar_base(URL_BASE_DE_PRUEBAS)`: crea la base,
+la migra y la siembra. Si `URL_BASE_DE_PRUEBAS` apunta a la misma base que `URL_BASE_DE_DATOS`,
+pytest aborta. Cada prueba de la API abre una transacción sobre ese motor, crea sus propios datos
+(autora, editorial, 3 libros y una bibliotecaria con contraseña aleatoria), reemplaza
+`obtener_sesion` por esa sesión y al final la deshace. Ninguna prueba supone cuántos libros hay. No
+hay linter configurado.
 
 ## Arquitectura
 
 Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para humanos en
 `docs/arquitectura.md`):
 
-- `configuracion.py` — carga `.env` con python-dotenv; `leer_variable(nombre)` truena con un
-  mensaje claro si la variable falta.
+- `config.py` — `Configuracion(BaseSettings)` con `url_base_de_datos`, `url_base_de_pruebas`,
+  `clave_secreta` (mín. 32), `minutos_vigencia` (int > 0), `correo_bibliotecaria` y
+  `contrasena_bibliotecaria`. El objeto `configuracion` se crea al importar; si algo falta,
+  `cargar_configuracion()` lanza `RuntimeError` con los nombres de las variables. Nunca escribas un
+  secreto en el código: todo sale de `configuracion`.
 - `basedatos.py` — motor, `Sesion` (sessionmaker), `Base` declarativa y `obtener_sesion()`, el
-  generador que FastAPI inyecta con `Depends` (una sesión por request).
+  generador que FastAPI inyecta con `Depends` (una sesión por request). `crear_base_si_no_existe(url)`
+  y `borrar_base(url)` (DROP ... WITH (FORCE); se niega con postgres/template0/template1).
 - `modelos.py` — `Autor`, `Editorial`, `Libro`, `Usuario`, `Prestamo`, `Bibliotecario`.
   `Usuario.libros` / `Libro.usuarios` son N:M **viewonly** a través de `prestamos`: un préstamo se
   crea instanciando `Prestamo`, nunca agregando a esas listas.
@@ -78,7 +86,7 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
   `LibroNoEncontradoError` (`excepciones.py`) en vez de devolver `None`.
 - `esquemas.py` — modelos Pydantic de entrada/salida. `LibroActualizar` hereda de `LibroCrear`, así
   que `PUT /libros/{id}` es un reemplazo completo.
-- `seguridad.py` — bcrypt para contraseñas, JWT HS256 de 30 min, `OAuth2PasswordBearer(tokenUrl="login")`
+- `seguridad.py` — bcrypt para contraseñas, JWT HS256 que dura `MINUTOS_VIGENCIA`, `OAuth2PasswordBearer(tokenUrl="login")`
   y `bibliotecario_actual`, el "gafete": la dependencia que valida el token. Token inválido, vencido,
   sin `sub` o de un correo que no existe → 401.
 - `api.py` — rutas. `GET /libros` y `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden
@@ -86,15 +94,23 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
   por id y con el filtro `autor_id` aplicado antes del recorte. Traduce excepciones de dominio a
   HTTP: 404 (libro no existe), 400 (autor o editorial inexistente), 409 (borrar un libro con préstamos).
 
-`backend/semilla.py` siembra la demo: el catálogo solo si no hay libros, y a Ximena Ruvalcaba
-(`ximena@inadaptados.mx`, turno matutino) solo si su correo no existe, con la contraseña de
-`CONTRASENA_BIBLIOTECARIA`. Se puede correr las veces que sea.
+`backend/semilla.py` — `sembrar(sesion)`: el catálogo solo si no hay libros, y a Ximena Ruvalcaba
+(`CORREO_BIBLIOTECARIA`, turno matutino) solo si su correo no existe. Si ya existe pero su hash no
+coincide con `CONTRASENA_BIBLIOTECARIA`, lo actualiza: el `.env` manda. Se puede correr las veces que
+sea. `backend/preparacion.py` — `preparar_base(url)` = crear + `alembic upgrade head` + sembrar;
+lo usan `iniciar.py` y `conftest.py`.
+
+`iniciar.py` (raíz) — si no hay `backend/.env` lo copia de la plantilla con `CLAVE_SECRETA` aleatoria
+y avisa; `--desde-cero` pide escribir el nombre de la base y la borra; luego `preparar_base` y
+`uvicorn.run` en 127.0.0.1:8000. Ctrl+C (y Ctrl+Break en Windows) terminan con "API apagada.".
 
 ## Estado actual y trampas
 
-- **Alembic:** `backend/alembic/env.py` toma la URL de `app.basedatos.URL_BASE_DE_DATOS` (el
-  `sqlalchemy.url` del `.ini` se ignora) y hace `import app.modelos` para que autogenerate vea las
-  tablas; un modelo nuevo tiene que vivir en `app/modelos.py` o importarse ahí.
+- **Alembic:** `alembic.ini` no tiene `sqlalchemy.url`. `backend/alembic/env.py` usa la URL que le
+  mande quien lo llame desde Python (`preparacion.aplicar_migraciones(url)`) y, si nadie manda una,
+  `configuracion.url_base_de_datos`; el `%` se escapa como `%%` por configparser. Hace
+  `import app.modelos` para que autogenerate vea las tablas; un modelo nuevo tiene que vivir en
+  `app/modelos.py` o importarse ahí.
 - **Antes de autogenerar, la base debe estar en `head`.** Una vez se autogeneró contra una base
   atrasada y salió una migración que recreaba las 5 tablas de `e2112d6bbbf7`, lo que rompía
   `upgrade head` en una base nueva; se borró y la cadena quedó `e2112d6bbbf7 -> 31404f4d27b2`.
@@ -105,5 +121,8 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
 - **TestClient usa `httpx2`, no `httpx`.** Starlette deprecó `httpx` en `starlette.testclient`. `httpx2`
   es el oficial (org pydantic, mantenido por Kludex y Tom Christie). Si reaparece un
   `StarletteDeprecationWarning`, no lo silencies: léelo y arregla la dependencia.
+- **Uvicorn relanza la señal al apagarse.** Por eso `iniciar.py` atrapa `KeyboardInterrupt` y mapea
+  `SIGBREAK` a `signal.default_int_handler`; sin eso, Ctrl+Break en Windows sale con código 3 sin
+  despedirse.
 - **Imports:** el objeto FastAPI se llama `app` y vive en el paquete `app` (`app.api:app`). Dentro del
   paquete se importa siempre con ruta completa (`from app.modelos import ...`), nunca por nombre suelto.

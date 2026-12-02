@@ -1,72 +1,120 @@
 # Biblioteca Inadaptados
 
 API REST de una biblioteca: catálogo de libros, autores y editoriales, préstamos a usuarios y
-bibliotecarios que inician sesión con JWT. Se construye clase por clase en el curso de Programación
-Orientada a Objetos 2026-2 de Instituto Inadaptados.
+bibliotecarios que inician sesión con un token JWT. Se construye clase por clase en el curso de
+Programación Orientada a Objetos 2026-2 de Instituto Inadaptados, con FastAPI, SQLAlchemy 2,
+Alembic, PostgreSQL y pytest.
 
-Hecha con FastAPI, SQLAlchemy 2, Alembic, PostgreSQL y pytest, sobre Python 3.14.
+## Requisitos
+
+- **Python 3.14** o más nuevo.
+- **PostgreSQL** corriendo en tu computadora (o en Docker), con un usuario que pueda crear bases de
+  datos. No hace falta crear ninguna base a mano: el proyecto las crea.
+
+Funciona igual en Windows, macOS y Linux.
+
+## Instalación en cuatro pasos
+
+Desde la carpeta del proyecto (`biblioteca/`):
+
+1. **Crea el entorno virtual.**
+   ```bash
+   python -m venv .venv          # en Windows también sirve: py -3.14 -m venv .venv
+   ```
+2. **Actívalo.** Hazlo cada vez que abras una terminal nueva para el proyecto.
+   ```bash
+   .venv\Scripts\activate        # Windows
+   source .venv/bin/activate     # macOS y Linux
+   ```
+3. **Instala las dependencias.**
+   ```bash
+   python -m pip install -r backend/requirements.txt
+   ```
+4. **Configura `backend/.env`.** Copia `backend/.env.example` como `backend/.env` y pon el usuario y
+   la contraseña de tu PostgreSQL. Si te saltas este paso, `iniciar.py` copia la plantilla por ti la
+   primera vez, le genera una `CLAVE_SECRETA` aleatoria y te avisa para que revises el archivo.
+
+## Cómo correrlo
+
+Con el entorno virtual activado:
+
+```bash
+python iniciar.py
+```
+
+`iniciar.py` crea la base si no existe, le aplica las migraciones (`alembic upgrade head`), siembra
+los datos de demo solo si está vacía y levanta la API:
+
+| Dirección | Qué es |
+|---|---|
+| http://127.0.0.1:8000 | La API |
+| http://127.0.0.1:8000/docs | Documentación interactiva: ahí puedes probar cada ruta |
+
+Se apaga con **Ctrl+C**.
+
+Para empezar con una base limpia, borrando todos los datos de desarrollo (te pide que escribas el
+nombre de la base para confirmar):
+
+```bash
+python iniciar.py --desde-cero
+```
+
+Para usar las rutas protegidas, inicia sesión en `/docs` (botón **Authorize**) con el
+`CORREO_BIBLIOTECARIA` y la `CONTRASENA_BIBLIOTECARIA` de tu `.env`.
+
+## Cómo probarlo
+
+Con el entorno virtual activado, desde la raíz del proyecto:
+
+```bash
+python -m pytest backend
+```
+
+Las pruebas usan **su propia base** (`URL_BASE_DE_PRUEBAS`), nunca la de desarrollo. Antes de la
+primera prueba, `backend/tests/conftest.py` la crea si no existe, le aplica las migraciones y la
+siembra: no tienes que preparar nada. Puedes correrlas aunque la API esté arriba.
+
+## Variables del `.env`
+
+Viven en `backend/.env`. Ese archivo tiene secretos y **nunca se sube a git**; la plantilla es
+`backend/.env.example`.
+
+| Variable | Para qué sirve | Ejemplo |
+|---|---|---|
+| `URL_BASE_DE_DATOS` | Base de desarrollo, la que usa la API | `postgresql+psycopg://postgres:postgres@localhost:5432/biblioteca` |
+| `URL_BASE_DE_PRUEBAS` | Base que usa pytest; tiene que ser otra base | `postgresql+psycopg://postgres:postgres@localhost:5432/biblioteca_pruebas` |
+| `CLAVE_SECRETA` | Firma los tokens. Aleatoria, de al menos 32 caracteres | sale de `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `MINUTOS_VIGENCIA` | Minutos que dura un token antes de vencer | `30` |
+| `CORREO_BIBLIOTECARIA` | Correo de la bibliotecaria que se siembra | `ximena@inadaptados.mx` |
+| `CONTRASENA_BIBLIOTECARIA` | Su contraseña para iniciar sesión | la que tú elijas |
+
+Si falta una variable o tiene un valor inválido, el programa no arranca y te dice cuál es.
 
 ## Estructura
 
 ```
 biblioteca/
-├── CLAUDE.md            instrucciones para el agente
-├── README.md            este archivo
+├── iniciar.py           prepara la base y levanta la API
+├── README.md · CLAUDE.md · .gitignore
 ├── docs/
 │   └── arquitectura.md  cómo se conectan los módulos y qué hace cada ruta
 └── backend/
-    ├── app/             el código de la API (paquete de Python)
+    ├── app/             el código de la API
     │   ├── api.py           rutas de FastAPI
-    │   ├── basedatos.py     motor, sesiones y Base de SQLAlchemy
+    │   ├── basedatos.py     motor, sesiones, y crear o borrar una base
     │   ├── catalogo.py      lógica de dominio de los libros
-    │   ├── configuracion.py lee las variables de .env
+    │   ├── config.py        lee el .env con pydantic-settings
     │   ├── esquemas.py      modelos de Pydantic (entrada y salida)
     │   ├── excepciones.py   errores de dominio
     │   ├── modelos.py       tablas de la base
     │   └── seguridad.py     contraseñas con bcrypt y tokens JWT
-    ├── alembic/         migraciones del esquema
-    ├── alembic.ini
-    ├── semilla.py       siembra el catálogo de demo y a la bibliotecaria Ximena
-    ├── tests/           pruebas con pytest
-    ├── pytest.ini
+    ├── alembic/ · alembic.ini   migraciones del esquema
+    ├── preparacion.py   crea, migra y siembra una base (lo usan iniciar.py y las pruebas)
+    ├── semilla.py       los datos de demo
+    ├── tests/           pruebas con pytest; conftest.py prepara la base de pruebas
     ├── requirements.txt
-    └── .env.example     plantilla de las variables secretas
+    └── .env.example
 ```
-
-## Cómo correrla
-
-Necesitas Python 3.14 y un PostgreSQL en `localhost:5432` (en clase usamos el contenedor de Docker
-`dbs-postgres`). Todos los comandos se corren **desde `backend/`**.
-
-```bash
-cd backend
-
-# 1. Entorno virtual y dependencias
-py -3.14 -m venv .venv
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-
-# 2. Variables secretas: copia la plantilla y llena los tres valores
-cp .env.example .env
-
-# 3. Crea las tablas
-.venv/Scripts/alembic.exe upgrade head
-
-# 4. Siembra los datos de demo (se puede repetir sin duplicar nada)
-.venv/Scripts/python.exe semilla.py
-
-# 5. Levanta la API; la documentación interactiva queda en http://127.0.0.1:8000/docs
-.venv/Scripts/python.exe -m uvicorn app.api:app --reload
-```
-
-## Pruebas
-
-```bash
-cd backend
-.venv/Scripts/python.exe -m pytest
-```
-
-Las pruebas usan la base real, pero cada una trabaja dentro de una transacción que se deshace al
-terminar: la base queda como estaba.
 
 ## Rutas
 
