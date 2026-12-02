@@ -11,7 +11,7 @@ basedatos.py          motor, Sesion, Base, obtener_sesion()
 modelos.py            Autor, Editorial, Libro, Usuario, Prestamo, Bibliotecario
       │
       ├── catalogo.py     Catalogo(sesion): lógica de los libros   (usa excepciones.py)
-      ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, Token
+      ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer, Token
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
       │
 api.py                las rutas de FastAPI
@@ -37,7 +37,8 @@ demo), `tests/` (las pruebas) y `alembic/env.py` (las migraciones, que necesitan
   eso `PUT` reemplaza el libro completo.
 - **`seguridad.py`** — guarda contraseñas con bcrypt, firma tokens JWT de 30 minutos y define
   `bibliotecario_actual`, la dependencia que exige un token válido.
-- **`api.py`** — las rutas, y la traducción de errores de dominio a códigos HTTP.
+- **`api.py`** — las rutas, y la traducción de errores de dominio a códigos HTTP. Cada ruta, con
+  ejemplos y mensajes de error exactos, está en [`contrato-api.md`](contrato-api.md).
 
 ## Códigos de respuesta
 

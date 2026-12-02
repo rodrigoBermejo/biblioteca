@@ -81,8 +81,10 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
 - `seguridad.py` — bcrypt para contraseñas, JWT HS256 de 30 min, `OAuth2PasswordBearer(tokenUrl="login")`
   y `bibliotecario_actual`, el "gafete": la dependencia que valida el token. Token inválido, vencido,
   sin `sub` o de un correo que no existe → 401.
-- `api.py` — rutas. `GET /libros` y `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden
-  el gafete. `GET /libros` va en tandas: `skip >= 0`, `limit` de 1 a 100 (10 por omisión), ordenado
+- `api.py` — rutas. `GET /salud`, `GET /autores`, `GET /editoriales`, `GET /libros` y
+  `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden el gafete. `/` queda libre para el
+  front. El contrato completo, con mensajes de error exactos, está en `docs/contrato-api.md`: si
+  cambias una ruta o un mensaje, actualízalo. `GET /libros` va en tandas: `skip >= 0`, `limit` de 1 a 100 (10 por omisión), ordenado
   por id y con el filtro `autor_id` aplicado antes del recorte. Traduce excepciones de dominio a
   HTTP: 404 (libro no existe), 400 (autor o editorial inexistente), 409 (borrar un libro con préstamos).
 
