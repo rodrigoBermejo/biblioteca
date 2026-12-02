@@ -5,24 +5,10 @@ from excepciones import LibroNoEncontradoError
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from modelos import Autor, Bibliotecario, Editorial, Libro
-from seguridad import crear_token, verificar_contrasena
+from seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from sqlalchemy.orm import Session
 
-# LLAVE_DE_LA_BIBLIOTECA = "la-llave-para-entrar-a-la-api"
-
-
-# def revisar_llave(x_api_key: str | None = Header(default=None)):
-#     if x_api_key is None:
-#         raise HTTPException(status_code=401, detail="Falta tu API KEY")
-#     if x_api_key != LLAVE_DE_LA_BIBLIOTECA:
-#         raise HTTPException(status_code=401, detail="Esa llave es incorrecta")
-#     return x_api_key
-
-
-app = FastAPI(
-    title="Biblioteca Inadaptados",
-    version="0.1",  # dependencies=[Depends(revisar_llave)]
-)
+app = FastAPI(title="Biblioteca Inadaptados", version="0.1")
 
 
 def buscar_libro(libro_id: int, sesion: Session) -> Libro:
@@ -81,14 +67,21 @@ def ver_libro(libro_id: int, sesion: Session = Depends(obtener_sesion)):
 
 
 @app.post("/libros", response_model=LibroLeer, status_code=201)
-def crear_libro(datos: LibroCrear, sesion: Session = Depends(obtener_sesion)):
+def crear_libro(
+    datos: LibroCrear,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
     revisar_referencias(datos, sesion)
     return Catalogo(sesion).agregar_libro(**datos.model_dump())
 
 
 @app.put("/libros/{libro_id}", response_model=LibroLeer)
 def actualizar_libro(
-    libro_id: int, datos: LibroActualizar, sesion: Session = Depends(obtener_sesion)
+    libro_id: int,
+    datos: LibroActualizar,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
 ):
     libro = buscar_libro(libro_id, sesion)
     revisar_referencias(datos, sesion)
@@ -99,7 +92,11 @@ def actualizar_libro(
 
 
 @app.delete("/libros/{libro_id}", status_code=204)
-def borrar_libro(libro_id: int, sesion: Session = Depends(obtener_sesion)):
+def borrar_libro(
+    libro_id: int,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
     libro = buscar_libro(libro_id, sesion)
     if libro.prestamos:
         raise HTTPException(
