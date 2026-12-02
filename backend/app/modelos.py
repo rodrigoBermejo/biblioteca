@@ -1,6 +1,6 @@
 from datetime import date
 
-from basedatos import Base
+from app.basedatos import Base
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 

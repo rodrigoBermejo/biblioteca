@@ -6,8 +6,8 @@ from sqlalchemy import pool
 from alembic import context
 
 # Contexto de nuestra base de datos
-from basedatos import Base, URL_BASE_DE_DATOS
-import modelos  # noqa: F401
+from app.basedatos import Base, URL_BASE_DE_DATOS
+import app.modelos  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

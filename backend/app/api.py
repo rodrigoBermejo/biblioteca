@@ -1,11 +1,11 @@
-from basedatos import obtener_sesion
-from catalogo import Catalogo
-from esquemas import LibroActualizar, LibroCrear, LibroLeer, Token
-from excepciones import LibroNoEncontradoError
+from app.basedatos import obtener_sesion
+from app.catalogo import Catalogo
+from app.esquemas import LibroActualizar, LibroCrear, LibroLeer, Token
+from app.excepciones import LibroNoEncontradoError
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
-from modelos import Autor, Bibliotecario, Editorial, Libro
-from seguridad import bibliotecario_actual, crear_token, verificar_contrasena
+from app.modelos import Autor, Bibliotecario, Editorial, Libro
+from app.seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from sqlalchemy.orm import Session
 
 app = FastAPI(title="Biblioteca Inadaptados", version="0.1")

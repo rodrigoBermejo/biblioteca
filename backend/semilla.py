@@ -1,11 +1,11 @@
 from datetime import date, timedelta
 
-from basedatos import Sesion
-from catalogo import Catalogo
-from configuracion import leer_variable
-from excepciones import LibroNoEncontradoError
-from modelos import Autor, Bibliotecario, Editorial, Prestamo, Usuario
-from seguridad import hashear
+from app.basedatos import Sesion
+from app.catalogo import Catalogo
+from app.configuracion import leer_variable
+from app.excepciones import LibroNoEncontradoError
+from app.modelos import Autor, Bibliotecario, Editorial, Prestamo, Usuario
+from app.seguridad import hashear
 
 CORREO_DE_XIMENA = "ximena@inadaptados.mx"
 

@@ -1,12 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from api import app
-from basedatos import motor, obtener_sesion
+from app.api import app
+from app.basedatos import motor, obtener_sesion
 from fastapi.testclient import TestClient
 from jose import jwt
-from modelos import Autor, Bibliotecario, Editorial, Libro
-from seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
+from app.modelos import Autor, Bibliotecario, Editorial, Libro
+from app.seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
 from sqlalchemy.orm import Session
 
 # Datos que solo existen dentro de la transaccion de cada prueba: al terminar

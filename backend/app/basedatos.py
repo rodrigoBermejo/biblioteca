@@ -1,4 +1,4 @@
-from configuracion import leer_variable
+from app.configuracion import leer_variable
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
