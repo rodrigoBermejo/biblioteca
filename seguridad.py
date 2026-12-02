@@ -38,9 +38,12 @@ def bibliotecario_actual(
     except JWTError:
         raise HTTPException(status_code=401, detail="Token inválido o vencido")
 
-    bibliotecario = (
-        sesion.query(Bibliotecario).filter_by(correo=contenido["sub"]).first()
-    )
+    # Un token puede venir bien firmado y vigente, y aun así no decir de quién es.
+    correo = contenido.get("sub")
+    if correo is None:
+        raise HTTPException(status_code=401, detail="Token inválido o vencido")
+
+    bibliotecario = sesion.query(Bibliotecario).filter_by(correo=correo).first()
 
     if bibliotecario is None:
         raise HTTPException(status_code=401, detail="Token inválido o vencido")

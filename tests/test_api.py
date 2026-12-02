@@ -1,9 +1,12 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from api import app
 from basedatos import motor, obtener_sesion
 from fastapi.testclient import TestClient
+from jose import jwt
 from modelos import Autor, Bibliotecario, Editorial, Libro
-from seguridad import hashear, verificar_contrasena
+from seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
 from sqlalchemy.orm import Session
 
 # Datos que solo existen dentro de la transaccion de cada prueba: al terminar
@@ -108,6 +111,19 @@ def test_crear_libro_sin_token_responde_401(cliente, datos):
     assert respuesta.status_code == 401
 
 
+def test_crear_libro_con_token_valido_pero_sin_sub_responde_401(cliente, datos):
+    # Firmado con nuestra clave y vigente, pero sin decir de quien es el gafete.
+    vence = datetime.now(UTC) + timedelta(minutes=5)
+    token_sin_sub = jwt.encode({"exp": vence}, CLAVE_SECRETA, algorithm=ALGORITMO)
+    libro = {"nombre": "Libro con gafete anonimo", **datos}
+
+    respuesta = cliente.post(
+        "/libros", json=libro, headers={"Authorization": f"Bearer {token_sin_sub}"}
+    )
+
+    assert respuesta.status_code == 401
+
+
 def test_pedir_el_libro_999999_que_no_existe_responde_404(cliente):
     respuesta = cliente.get("/libros/999999")
 
@@ -141,8 +157,13 @@ def test_listar_libros_con_skip_0_y_limit_2_trae_exactamente_2_libros(cliente):
     assert len(respuesta.json()) == 2
 
 
-def test_listar_libros_con_skip_50_responde_200_con_lista_vacia(cliente):
-    respuesta = cliente.get("/libros?skip=50")
+def test_listar_libros_con_skip_igual_al_total_responde_200_con_lista_vacia(
+    cliente, sesion
+):
+    # Saltarse tantos libros como hay deja la tanda vacía, haya los que haya.
+    total = sesion.query(Libro).count()
+
+    respuesta = cliente.get(f"/libros?skip={total}")
 
     assert respuesta.status_code == 200
     assert respuesta.json() == []
