@@ -6,13 +6,21 @@ from sqlalchemy import pool
 from alembic import context
 
 # Contexto de nuestra base de datos
-from app.basedatos import Base, URL_BASE_DE_DATOS
+from app.basedatos import Base
+from app.config import configuracion
 import app.modelos  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-config.set_main_option("sqlalchemy.url", URL_BASE_DE_DATOS)
+
+# La URL nunca va escrita en alembic.ini: sale del .env. Quien llama a Alembic desde
+# Python (las pruebas, iniciar.py) puede mandar otra URL; si nadie manda una, se usa la
+# de desarrollo. El % se duplica porque el .ini lo trata como carácter especial.
+if not config.get_main_option("sqlalchemy.url"):
+    config.set_main_option(
+        "sqlalchemy.url", configuracion.url_base_de_datos.replace("%", "%%")
+    )
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

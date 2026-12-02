@@ -1,23 +1,28 @@
+import secrets
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from app.api import app
-from app.basedatos import motor, obtener_sesion
+from app.basedatos import obtener_sesion
+from app.config import configuracion
 from fastapi.testclient import TestClient
 from jose import jwt
 from app.modelos import Autor, Bibliotecario, Editorial, Libro
 from app.seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
+from semilla import sembrar_bibliotecaria
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 # Datos que solo existen dentro de la transaccion de cada prueba: al terminar
-# se deshacen y la base de clase queda como estaba.
+# se deshacen y la base de pruebas queda como estaba. La contrasena se inventa en
+# cada corrida: no hay ninguna escrita en el codigo.
 CORREO_DE_PRUEBA = "bibliotecaria.de.pruebas@inadaptados.mx"
-CONTRASENA_DE_PRUEBA = "contrasena-de-pruebas"
+CONTRASENA_DE_PRUEBA = secrets.token_urlsafe(16)
 
 
 @pytest.fixture
-def sesion():
-    conexion = motor.connect()
+def sesion(motor_de_pruebas):
+    conexion = motor_de_pruebas.connect()
     transaccion = conexion.begin()
     sesion = Session(bind=conexion, join_transaction_mode="create_savepoint")
     yield sesion
@@ -167,3 +172,44 @@ def test_listar_libros_con_skip_igual_al_total_responde_200_con_lista_vacia(
 
     assert respuesta.status_code == 200
     assert respuesta.json() == []
+
+
+def test_las_pruebas_usan_la_base_de_pruebas_y_no_la_de_desarrollo(sesion):
+    base_en_uso = sesion.connection().engine.url.database
+
+    assert base_en_uso == make_url(configuracion.url_base_de_pruebas).database
+    assert base_en_uso != make_url(configuracion.url_base_de_datos).database
+
+
+def test_la_base_de_pruebas_llega_sembrada_con_la_bibliotecaria_del_env(cliente):
+    # Nadie la sembró a mano: conftest.py lo hizo antes de la primera prueba.
+    respuesta = cliente.post(
+        "/login",
+        data={
+            "username": configuracion.correo_bibliotecaria,
+            "password": configuracion.contrasena_bibliotecaria,
+        },
+    )
+
+    assert respuesta.status_code == 200
+
+
+def test_si_la_contrasena_cambio_en_el_env_la_siembra_la_actualiza(sesion, cliente):
+    bibliotecaria = (
+        sesion.query(Bibliotecario)
+        .filter_by(correo=configuracion.correo_bibliotecaria)
+        .one()
+    )
+    bibliotecaria.contrasena_hash = hashear(secrets.token_urlsafe(16))  # una contraseña vieja
+    sesion.flush()
+
+    sembrar_bibliotecaria(sesion)
+
+    respuesta = cliente.post(
+        "/login",
+        data={
+            "username": configuracion.correo_bibliotecaria,
+            "password": configuracion.contrasena_bibliotecaria,
+        },
+    )
+    assert respuesta.status_code == 200

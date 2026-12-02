@@ -2,12 +2,10 @@ from datetime import date, timedelta
 
 from app.basedatos import Sesion
 from app.catalogo import Catalogo
-from app.configuracion import leer_variable
+from app.config import configuracion
 from app.excepciones import LibroNoEncontradoError
 from app.modelos import Autor, Bibliotecario, Editorial, Prestamo, Usuario
-from app.seguridad import hashear
-
-CORREO_DE_XIMENA = "ximena@inadaptados.mx"
+from app.seguridad import hashear, verificar_contrasena
 
 
 def sembrar_catalogo(sesion, catalogo):
@@ -47,40 +45,57 @@ def sembrar_catalogo(sesion, catalogo):
     )
 
 
-def sembrar_a_ximena(sesion):
-    ximena = sesion.query(Bibliotecario).filter_by(correo=CORREO_DE_XIMENA).first()
-    if ximena is not None:
-        print("Ximena ya estaba registrada; no la vuelvo a sembrar.")
+def sembrar_bibliotecaria(sesion):
+    correo = configuracion.correo_bibliotecaria
+    contrasena = configuracion.contrasena_bibliotecaria
+    bibliotecaria = sesion.query(Bibliotecario).filter_by(correo=correo).first()
+
+    if bibliotecaria is not None:
+        # El .env manda: si alguien cambió ahí la contraseña, la base se pone al día. Si no,
+        # el README diría "entra con la contraseña del .env" y no funcionaría.
+        if verificar_contrasena(contrasena, bibliotecaria.contrasena_hash):
+            print("La bibliotecaria ya estaba registrada; no la vuelvo a sembrar.")
+        else:
+            bibliotecaria.contrasena_hash = hashear(contrasena)
+            sesion.commit()
+            print("La contraseña de la bibliotecaria cambió en el .env; la actualicé en la base.")
         return
 
     sesion.add(
         Bibliotecario(
             nombre="Ximena Ruvalcaba",
             turno="matutino",
-            correo=CORREO_DE_XIMENA,
-            contrasena_hash=hashear(leer_variable("CONTRASENA_BIBLIOTECARIA")),
+            correo=correo,
+            contrasena_hash=hashear(contrasena),
         )
     )
     sesion.commit()
-    print("Bibliotecaria sembrada:", CORREO_DE_XIMENA)
+    print("Bibliotecaria sembrada:", correo)
 
 
-sesion = Sesion()
-catalogo = Catalogo(sesion)
+def sembrar(sesion):
+    """Siembra el catálogo solo si no hay libros, y a la bibliotecaria solo si no existe.
 
-if catalogo.total_libros() > 0:
-    print("Ya hay libros en el catálogo; no vuelvo a sembrarlo.")
-else:
-    sembrar_catalogo(sesion, catalogo)
+    Se puede correr las veces que sea: nunca duplica nada.
+    """
+    catalogo = Catalogo(sesion)
+    if catalogo.total_libros() > 0:
+        print("Ya hay libros en el catálogo; no vuelvo a sembrarlo.")
+    else:
+        sembrar_catalogo(sesion, catalogo)
 
-sembrar_a_ximena(sesion)
+    sembrar_bibliotecaria(sesion)
 
-catalogo.listar_libros()
-print("Libros en el catálogo:", catalogo.total_libros())
 
-try:
-    catalogo.buscar(9999)
-except LibroNoEncontradoError as error:
-    print("Aviso:", error)
+if __name__ == "__main__":
+    with Sesion() as sesion:
+        sembrar(sesion)
 
-sesion.close()
+        catalogo = Catalogo(sesion)
+        catalogo.listar_libros()
+        print("Libros en el catálogo:", catalogo.total_libros())
+
+        try:
+            catalogo.buscar(9999)
+        except LibroNoEncontradoError as error:
+            print("Aviso:", error)

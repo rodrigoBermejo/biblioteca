@@ -2,16 +2,16 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 from app.basedatos import obtener_sesion
-from app.configuracion import leer_variable
+from app.config import configuracion
 from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from app.modelos import Bibliotecario
 from sqlalchemy.orm import Session
 
-CLAVE_SECRETA = leer_variable("CLAVE_SECRETA")
+CLAVE_SECRETA = configuracion.clave_secreta
 ALGORITMO = "HS256"
-MINUTOS_VIGENCIA = 30
+MINUTOS_VIGENCIA = configuracion.minutos_vigencia
 
 esquema_oauth2 = OAuth2PasswordBearer(tokenUrl="login")
 
