@@ -2,7 +2,7 @@ from basedatos import obtener_sesion
 from catalogo import Catalogo
 from esquemas import LibroActualizar, LibroCrear, LibroLeer, Token
 from excepciones import LibroNoEncontradoError
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from modelos import Autor, Bibliotecario, Editorial, Libro
 from seguridad import bibliotecario_actual, crear_token, verificar_contrasena
@@ -53,12 +53,15 @@ def login(
 
 @app.get("/libros", response_model=list[LibroLeer])
 def listar_libros(
-    autor_id: int | None = None, sesion: Session = Depends(obtener_sesion)
+    autor_id: int | None = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=10, ge=1, le=100),
+    sesion: Session = Depends(obtener_sesion),
 ):
     consulta = sesion.query(Libro).order_by(Libro.id)
     if autor_id is not None:
         consulta = consulta.filter_by(autor_id=autor_id)
-    return consulta.all()
+    return consulta.offset(skip).limit(limit).all()
 
 
 @app.get("/libros/{libro_id}", response_model=LibroLeer)
