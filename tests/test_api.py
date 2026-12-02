@@ -1,0 +1,138 @@
+import pytest
+from api import app
+from basedatos import motor, obtener_sesion
+from fastapi.testclient import TestClient
+from modelos import Autor, Bibliotecario, Editorial, Libro
+from seguridad import hashear, verificar_contrasena
+from sqlalchemy.orm import Session
+
+# Datos que solo existen dentro de la transaccion de cada prueba: al terminar
+# se deshacen y la base de clase queda como estaba.
+CORREO_DE_PRUEBA = "bibliotecaria.de.pruebas@inadaptados.mx"
+CONTRASENA_DE_PRUEBA = "contrasena-de-pruebas"
+
+
+@pytest.fixture
+def sesion():
+    conexion = motor.connect()
+    transaccion = conexion.begin()
+    sesion = Session(bind=conexion, join_transaction_mode="create_savepoint")
+    yield sesion
+    sesion.close()
+    transaccion.rollback()
+    conexion.close()
+
+
+@pytest.fixture
+def datos(sesion):
+    autor = Autor(nombre="Autora de pruebas")
+    editorial = Editorial(nombre="Editorial de pruebas")
+    sesion.add_all([autor, editorial])
+    sesion.flush()
+
+    sesion.add_all(
+        [
+            Libro(nombre=f"Libro de pruebas {numero}", autor_id=autor.id, editorial_id=editorial.id)
+            for numero in range(1, 4)
+        ]
+    )
+    sesion.add(
+        Bibliotecario(
+            nombre="Bibliotecaria de pruebas",
+            turno="matutino",
+            correo=CORREO_DE_PRUEBA,
+            contrasena_hash=hashear(CONTRASENA_DE_PRUEBA),
+        )
+    )
+    sesion.flush()
+    return {"autor_id": autor.id, "editorial_id": editorial.id}
+
+
+@pytest.fixture
+def cliente(sesion, datos):
+    app.dependency_overrides[obtener_sesion] = lambda: sesion
+    with TestClient(app) as cliente:
+        yield cliente
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def encabezados_con_token(cliente):
+    respuesta = cliente.post(
+        "/login", data={"username": CORREO_DE_PRUEBA, "password": CONTRASENA_DE_PRUEBA}
+    )
+    return {"Authorization": f"Bearer {respuesta.json()['access_token']}"}
+
+
+def test_la_contrasena_correcta_verifica_y_la_incorrecta_no():
+    hash_guardado = hashear("contrasena-correcta")
+
+    assert verificar_contrasena("contrasena-correcta", hash_guardado)
+    assert not verificar_contrasena("contrasena-incorrecta", hash_guardado)
+
+
+def test_login_con_correo_y_contrasena_correctos_responde_200_con_token(cliente):
+    respuesta = cliente.post(
+        "/login", data={"username": CORREO_DE_PRUEBA, "password": CONTRASENA_DE_PRUEBA}
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["access_token"]
+    assert respuesta.json()["token_type"] == "bearer"
+
+
+def test_login_con_contrasena_incorrecta_responde_401(cliente):
+    respuesta = cliente.post(
+        "/login", data={"username": CORREO_DE_PRUEBA, "password": "contrasena-equivocada"}
+    )
+
+    assert respuesta.status_code == 401
+
+
+def test_crear_libro_con_token_responde_201_y_devuelve_el_libro(
+    cliente, datos, encabezados_con_token
+):
+    libro = {"nombre": "Libro nuevo", **datos}
+
+    respuesta = cliente.post("/libros", json=libro, headers=encabezados_con_token)
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["nombre"] == "Libro nuevo"
+
+
+def test_crear_libro_sin_token_responde_401(cliente, datos):
+    libro = {"nombre": "Libro sin permiso", **datos}
+
+    respuesta = cliente.post("/libros", json=libro)
+
+    assert respuesta.status_code == 401
+
+
+def test_pedir_el_libro_999999_que_no_existe_responde_404(cliente):
+    respuesta = cliente.get("/libros/999999")
+
+    assert respuesta.status_code == 404
+
+
+def test_crear_libro_con_nombre_vacio_y_token_responde_422(
+    cliente, datos, encabezados_con_token
+):
+    libro = {"nombre": "", **datos}
+
+    respuesta = cliente.post("/libros", json=libro, headers=encabezados_con_token)
+
+    assert respuesta.status_code == 422
+
+
+def test_listar_libros_con_skip_0_y_limit_2_trae_exactamente_2_libros(cliente):
+    respuesta = cliente.get("/libros?skip=0&limit=2")
+
+    assert respuesta.status_code == 200
+    assert len(respuesta.json()) == 2
+
+
+def test_listar_libros_con_skip_50_responde_200_con_lista_vacia(cliente):
+    respuesta = cliente.get("/libros?skip=50")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == []
