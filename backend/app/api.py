@@ -37,8 +37,8 @@ def revisar_referencias(datos: LibroCrear, sesion: Session) -> None:
         )
 
 
-@app.get("/")
-def raiz():
+@app.get("/salud")
+def salud():
     return {"mensaje": "Biblioteca Inadaptados, en línea"}
 
 

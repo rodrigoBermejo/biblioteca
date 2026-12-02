@@ -67,6 +67,13 @@ def encabezados_con_token(cliente):
     return {"Authorization": f"Bearer {respuesta.json()['access_token']}"}
 
 
+def test_salud_responde_200_con_el_mensaje(cliente):
+    respuesta = cliente.get("/salud")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"mensaje": "Biblioteca Inadaptados, en línea"}
+
+
 def test_la_contrasena_correcta_verifica_y_la_incorrecta_no():
     hash_guardado = hashear("contrasena-correcta")
 
