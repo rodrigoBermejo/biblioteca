@@ -1,6 +1,20 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class AutorLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+
+
+class EditorialLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+
+
 class LibroLeer(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
