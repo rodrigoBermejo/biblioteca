@@ -118,9 +118,10 @@ def main() -> None:
 
     from app.api import app
 
-    print(f"\nBase '{nombre}' lista. La API queda en:")
-    print(f"  API:           http://{HOST}:{PUERTO}")
+    print(f"\nBase '{nombre}' lista. La API queda en http://{HOST}:{PUERTO}")
+    print(f"  ¿Está viva?:   http://{HOST}:{PUERTO}/salud")
     print(f"  Documentación: http://{HOST}:{PUERTO}/docs")
+    print(f"  Libros:        http://{HOST}:{PUERTO}/libros")
     print("Apágala con Ctrl+C.\n")
 
     # Uvicorn apaga la API con Ctrl+C y luego vuelve a lanzar la señal; Python la convierte en

@@ -47,8 +47,9 @@ los datos de demo solo si está vacía y levanta la API:
 
 | Dirección | Qué es |
 |---|---|
-| http://127.0.0.1:8000 | La API |
+| http://127.0.0.1:8000/salud | Responde si la API está viva |
 | http://127.0.0.1:8000/docs | Documentación interactiva: ahí puedes probar cada ruta |
+| http://127.0.0.1:8000/libros | El catálogo |
 
 Se apaga con **Ctrl+C**.
 
@@ -120,12 +121,16 @@ biblioteca/
 
 | Método | Ruta | ¿Pide token? |
 |---|---|---|
-| `GET` | `/` | No |
+| `GET` | `/salud` | No |
 | `POST` | `/login` | No (es la que lo entrega) |
+| `GET` | `/autores` | No |
+| `GET` | `/editoriales` | No |
 | `GET` | `/libros?skip=0&limit=10&autor_id=` | No |
 | `GET` | `/libros/{id}` | No |
 | `POST` | `/libros` | Sí |
 | `PUT` | `/libros/{id}` | Sí |
 | `DELETE` | `/libros/{id}` | Sí |
 
-El detalle de cada módulo y de los códigos de error está en [docs/arquitectura.md](docs/arquitectura.md).
+`/` responde 404 a propósito: queda libre para el front. Cada ruta con ejemplos y mensajes de error
+exactos está en [docs/contrato-api.md](docs/contrato-api.md); cómo se conectan los módulos, en
+[docs/arquitectura.md](docs/arquitectura.md).

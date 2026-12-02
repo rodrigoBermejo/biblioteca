@@ -72,6 +72,13 @@ def encabezados_con_token(cliente):
     return {"Authorization": f"Bearer {respuesta.json()['access_token']}"}
 
 
+def test_salud_responde_200_con_el_mensaje(cliente):
+    respuesta = cliente.get("/salud")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == {"mensaje": "Biblioteca Inadaptados, en línea"}
+
+
 def test_la_contrasena_correcta_verifica_y_la_incorrecta_no():
     hash_guardado = hashear("contrasena-correcta")
 
@@ -213,3 +220,37 @@ def test_si_la_contrasena_cambio_en_el_env_la_siembra_la_actualiza(sesion, clien
         },
     )
     assert respuesta.status_code == 200
+
+
+def test_listar_autores_sin_token_responde_200_ordenados_por_id(cliente, sesion, datos):
+    # Postgres guarda al final de la tabla la fila que se actualiza. Al renombrar a la
+    # primera autora después de crear la segunda, sin ORDER BY saldrían desordenadas.
+    sesion.add(Autor(nombre="Segunda autora de pruebas"))
+    sesion.flush()
+    sesion.get(Autor, datos["autor_id"]).nombre = "Autora de pruebas renombrada"
+    sesion.flush()
+
+    respuesta = cliente.get("/autores")
+
+    assert respuesta.status_code == 200
+    ids = [autor["id"] for autor in respuesta.json()]
+    assert ids == sorted(ids)
+    assert {"id": datos["autor_id"], "nombre": "Autora de pruebas renombrada"} in respuesta.json()
+
+
+def test_listar_editoriales_sin_token_responde_200_ordenadas_por_id(cliente, sesion, datos):
+    # Mismo truco que con los autores: la editorial renombrada queda al final de la tabla.
+    sesion.add(Editorial(nombre="Segunda editorial de pruebas"))
+    sesion.flush()
+    sesion.get(Editorial, datos["editorial_id"]).nombre = "Editorial de pruebas renombrada"
+    sesion.flush()
+
+    respuesta = cliente.get("/editoriales")
+
+    assert respuesta.status_code == 200
+    ids = [editorial["id"] for editorial in respuesta.json()]
+    assert ids == sorted(ids)
+    assert {
+        "id": datos["editorial_id"],
+        "nombre": "Editorial de pruebas renombrada",
+    } in respuesta.json()
