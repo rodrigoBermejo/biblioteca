@@ -12,6 +12,26 @@ estilo que ya existe sobre abstracciones nuevas, y no adelantes temas que todav�
 Convención: todo en español. Identificadores sin acentos (`contrasena`, `Prestamo`); textos y
 mensajes de error con acentos.
 
+## Reglas del proyecto
+
+- Proyecto escolar del curso de POO de Instituto Inadaptados: la API de una biblioteca con FastAPI,
+  SQLAlchemy 2, Alembic, PostgreSQL y pytest. Python 3.14 en Windows.
+- Todo el código, los nombres y los mensajes van en español y en snake_case. Las clases siguen en
+  PascalCase, como pide PEP 8 (`Autor`, `LibroCrear`). Excepción: los nombres que obliga un estándar
+  (`access_token`, `token_type`, `username`, `password`).
+- El esquema de la base solo cambia con migraciones de Alembic. Nunca `Base.metadata.create_all`.
+- Ningún secreto en el código: la URL de la base, la clave del JWT y la contraseña de la
+  bibliotecaria viven en `.env`, y `.env` nunca se sube a git.
+- No hay Node ni npm en este proyecto. El front es HTML, CSS y JavaScript sin build, servido por
+  FastAPI.
+- Antes de dar algo por terminado, corre pytest y enséñale el resultado a Rodrigo. Si una prueba
+  falla, no la borres ni la debilites: arregla el código o pregunta.
+- Al terminar cada tarea, di qué archivos tocaste y por qué, en máximo cinco viñetas.
+
+Hoy el código todavía no cumple todas estas reglas: `basedatos.py` y `seguridad.py` tienen la URL de
+la base y `CLAVE_SECRETA` escritas en el código, no hay `.env` ni pruebas, y `pytest` no está en
+`requirements.txt`. Las reglas mandan: no copies ese patrón en código nuevo.
+
 ## Comandos
 
 Todo se corre **desde la raíz del repo**: los módulos se importan por nombre (`from basedatos import ...`)
@@ -57,7 +77,8 @@ unique), así que una segunda corrida contra la misma BD falla. `huella.py` es u
 
 - **Auth a medias:** `POST /login` emite el token, pero `seguridad.bibliotecario_actual` no está
   conectado a ninguna ruta: el CRUD de `/libros` es público. La API key de `api.py` está comentada.
-- **Secretos en el código a propósito** (`CLAVE_SECRETA`, credenciales de la BD): es material de clase.
+- **Secretos todavía en el código** (`CLAVE_SECRETA`, credenciales de la BD): es deuda pendiente
+  respecto a las reglas del proyecto, no un patrón a seguir.
 - **Alembic:** `alembic/env.py` toma la URL de `basedatos.URL_BASE_DE_DATOS` (el `sqlalchemy.url` del
   `.ini` se ignora) y hace `import modelos` para que autogenerate vea las tablas; un modelo nuevo
   tiene que vivir en `modelos.py` o importarse ahí.
