@@ -124,6 +124,16 @@ def test_crear_libro_con_nombre_vacio_y_token_responde_422(
     assert respuesta.status_code == 422
 
 
+def test_crear_libro_con_nombre_de_201_caracteres_responde_422_y_no_500(
+    cliente, datos, encabezados_con_token
+):
+    libro = {"nombre": "a" * 201, **datos}
+
+    respuesta = cliente.post("/libros", json=libro, headers=encabezados_con_token)
+
+    assert respuesta.status_code == 422
+
+
 def test_listar_libros_con_skip_0_y_limit_2_trae_exactamente_2_libros(cliente):
     respuesta = cliente.get("/libros?skip=0&limit=2")
 

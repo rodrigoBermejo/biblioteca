@@ -26,7 +26,7 @@ def revisar_referencias(datos: LibroCrear, sesion: Session) -> None:
     if sesion.get(Editorial, datos.editorial_id) is None:
         raise HTTPException(
             status_code=400,
-            detail=f"No existe un editorial con ese id: {datos.editorial_id}",
+            detail=f"No existe una editorial con ese id: {datos.editorial_id}",
         )
 
 

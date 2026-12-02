@@ -36,13 +36,13 @@ def bibliotecario_actual(
     try:
         contenido = jwt.decode(token, CLAVE_SECRETA, algorithms=[ALGORITMO])
     except JWTError:
-        raise HTTPException(status_code=401, detail="Tóken inválido o vencido")
+        raise HTTPException(status_code=401, detail="Token inválido o vencido")
 
     bibliotecario = (
         sesion.query(Bibliotecario).filter_by(correo=contenido["sub"]).first()
     )
 
     if bibliotecario is None:
-        raise HTTPException(status_code=401, detail="Tóken inválido o vencido")
+        raise HTTPException(status_code=401, detail="Token inválido o vencido")
 
     return bibliotecario
