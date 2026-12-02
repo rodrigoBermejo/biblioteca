@@ -1,7 +1,7 @@
 """agrega la tabla bibliotecarios
 
 Revision ID: 31404f4d27b2
-Revises: d70feb6fdb86
+Revises: e2112d6bbbf7
 Create Date: 2026-11-24 20:42:38.900577
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '31404f4d27b2'
-down_revision: Union[str, Sequence[str], None] = 'd70feb6fdb86'
+down_revision: Union[str, Sequence[str], None] = 'e2112d6bbbf7'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
