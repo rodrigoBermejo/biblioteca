@@ -14,7 +14,7 @@ modelos.py            Autor, Editorial, Libro, Usuario, Prestamo, Bibliotecario
       ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer, Token
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
       │
-api.py                las rutas de FastAPI
+api.py                las rutas de FastAPI, y al final el front (web/) montado en /
 ```
 
 Fuera del paquete, en `backend/`, hay cosas que también lo usan:
@@ -59,7 +59,14 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
 - **`seguridad.py`** — guarda contraseñas con bcrypt, firma tokens JWT que duran `MINUTOS_VIGENCIA` y define
   `bibliotecario_actual`, la dependencia que exige un token válido.
 - **`api.py`** — las rutas, y la traducción de errores de dominio a códigos HTTP. Cada ruta, con
-  ejemplos y mensajes de error exactos, está en [`contrato-api.md`](contrato-api.md).
+  ejemplos y mensajes de error exactos, está en [`contrato-api.md`](contrato-api.md). Al final
+  monta `app/web/` en `/` con `StaticFiles`; va al final porque FastAPI revisa las rutas en orden y
+  ese montaje atrapa todo lo que llegue hasta él.
+- **`web/`** — el front: `index.html`, `estilos.css` y `app.js`, sin build ni frameworks. Es una
+  sola página con cuatro vistas que se eligen por el hash de la URL (`#/`, `#/libros/5`, `#/login`,
+  `#/panel`). Llama a la API con rutas relativas y solo con lo que dice el contrato; guarda el token en
+  `sessionStorage` y, si una escritura responde 401, regresa al login con un aviso y guarda lo que se
+  estaba capturando.
 
 ## Códigos de respuesta
 

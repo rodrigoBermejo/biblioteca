@@ -9,6 +9,19 @@ Sacado de `backend/app/` y de `/openapi.json`; los ejemplos y mensajes son respu
 `backend/.env.example`) y se manda como
 `Authorization: Bearer <access_token>`. Solo `POST`, `PUT` y `DELETE` de libros lo piden.
 
+## El front en `/`
+
+`GET /` entrega `backend/app/web/index.html`, y `/app.js` y `/estilos.css` sus archivos: FastAPI los
+sirve con `StaticFiles`, montado en `/` después de todas las rutas. Los endpoints de abajo responden
+igual que antes del montaje (medido con las mismas peticiones antes y después). Lo que sí cambió, y
+solo en rutas que no existen:
+
+| Petición | Antes | Ahora |
+|---|---|---|
+| `GET /` | 404 `Not Found` | 200, la página |
+| `POST /nada` (ruta inexistente, método que no es `GET`) | 404 `Not Found` | 405 `Method Not Allowed` |
+| `GET /libros/` (diagonal al final) | 307, redirige a `/libros` | 404 `Not Found` |
+
 ## Endpoints
 
 | Método | Ruta | Token | Recibe | Éxito |
@@ -60,7 +73,8 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el 422, donde `detail` es una l
 | 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros | `Not authenticated` |
 | 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros | `Token inválido o vencido` |
 | 404 | El libro no existe | GET, PUT, DELETE `/libros/{id}` | `No existe un libro con id 999999` |
-| 404 | La ruta no existe (también `/`, por ahora) | cualquiera | `Not Found` |
+| 404 | La ruta no existe y se pidió con `GET` (también `GET /libros/`, con diagonal al final) | cualquiera | `Not Found` |
+| 405 | La ruta no existe y se pidió con otro método (`POST /nada`), o el método no va con la ruta (`PATCH /libros/1`) | cualquiera | `Method Not Allowed` |
 | 409 | Borrar un libro con préstamos | DELETE `/libros/{id}` | `El libro 1 tiene 2 préstamos` |
 | 422 | Datos que no pasan la validación | ver abajo | lista de Pydantic |
 
