@@ -1,4 +1,7 @@
 fastapi==0.162.0
+# fastapi la instala por su cuenta; se fija para que un clon nuevo quede igual que el entorno con
+# el que se probó. Desde la 1.46.0 fastapi 0.162.0 dispara un DeprecationWarning en pytest.
+opentelemetry-api==1.45.3
 uvicorn==0.54.0
 sqlalchemy==2.1.5
 alembic==1.20.0

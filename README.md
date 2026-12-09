@@ -26,13 +26,26 @@ Desde la carpeta del proyecto (`biblioteca/`):
    .venv\Scripts\activate        # Windows
    source .venv/bin/activate     # macOS y Linux
    ```
+   Si PowerShell responde `running scripts is disabled on this system` (o "la ejecución de scripts
+   está deshabilitada"), permite los scripts locales una sola vez y vuelve a activarlo:
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
 3. **Instala las dependencias.**
    ```bash
    python -m pip install -r backend/requirements.txt
    ```
-4. **Configura `backend/.env`.** Copia `backend/.env.example` como `backend/.env` y pon el usuario y
-   la contraseña de tu PostgreSQL. Si te saltas este paso, `iniciar.py` copia la plantilla por ti la
-   primera vez, le genera una `CLAVE_SECRETA` aleatoria y te avisa para que revises el archivo.
+4. **Configura `backend/.env`.** Copia `backend/.env.example` como `backend/.env` y cambia tres cosas:
+   - el usuario y la contraseña de tu PostgreSQL en `URL_BASE_DE_DATOS` y `URL_BASE_DE_PRUEBAS`;
+   - `CONTRASENA_BIBLIOTECARIA`, la contraseña con la que vas a iniciar sesión;
+   - `CLAVE_SECRETA`: la plantilla trae `cambia-esto` y el programa no arranca con una clave de menos
+     de 32 caracteres. Genera una y pégala:
+     ```bash
+     python -c "import secrets; print(secrets.token_urlsafe(48))"
+     ```
+
+   Si te saltas este paso, `iniciar.py` copia la plantilla por ti la primera vez, le genera la
+   `CLAVE_SECRETA` y te avisa para que revises el resto del archivo.
 
 ## Cómo correrlo
 
@@ -71,8 +84,9 @@ Con el entorno virtual activado, desde la raíz del proyecto:
 python -m pytest backend
 ```
 
-Las pruebas usan **su propia base** (`URL_BASE_DE_PRUEBAS`), nunca la de desarrollo. Antes de la
-primera prueba, `backend/tests/conftest.py` la crea si no existe, le aplica las migraciones y la
+Las pruebas leen el mismo `backend/.env` del paso 4: sin él no corre ninguna y pytest te dice qué
+variables faltan. Usan **su propia base** (`URL_BASE_DE_PRUEBAS`), nunca la de desarrollo. Antes de
+la primera prueba, `backend/tests/conftest.py` la crea si no existe, le aplica las migraciones y la
 siembra: no tienes que preparar nada. Puedes correrlas aunque la API esté arriba.
 
 ## Variables del `.env`
@@ -109,7 +123,10 @@ biblioteca/
 ├── iniciar.py           prepara la base y levanta la API
 ├── README.md · CLAUDE.md · LICENSE · .gitignore
 ├── docs/
-│   └── arquitectura.md  cómo se conectan los módulos y qué hace cada ruta
+│   ├── arquitectura.md  cómo se conectan los módulos
+│   ├── contrato-api.md  cada ruta, con ejemplos y mensajes de error exactos
+│   ├── BACKLOG.md       pendientes de la entrega final, con su evidencia
+│   └── PLAN.md          los pasos para resolverlos
 └── backend/
     ├── app/             el código de la API
     │   ├── api.py           rutas de FastAPI
