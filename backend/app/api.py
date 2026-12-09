@@ -10,15 +10,17 @@ from app.esquemas import (
     LibroCrear,
     LibroLeer,
     PedidoDeRecomendacion,
+    PrestamoLeer,
     RecomendacionLeer,
     Token,
+    UsuarioLeer,
 )
 from app.excepciones import ErrorDelProveedorIA, LibroNoEncontradoError
 from app.ia import obtener_recomendador
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
-from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro
+from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro, Prestamo, Usuario
 from app.seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from sqlalchemy.orm import Session
 
@@ -182,6 +184,30 @@ def listar_editoriales(sesion: Session = Depends(obtener_sesion)):
 @app.get("/categorias", response_model=list[CategoriaLeer])
 def listar_categorias(sesion: Session = Depends(obtener_sesion)):
     return sesion.query(Categoria).order_by(Categoria.id).all()
+
+
+# Usuarios y préstamos traen datos personales (nombre, edad, dirección, qué lee cada quien):
+# solo los ve la bibliotecaria, con su gafete.
+@app.get("/usuarios", response_model=list[UsuarioLeer])
+def listar_usuarios(
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    return sesion.query(Usuario).order_by(Usuario.id).all()
+
+
+@app.get("/prestamos", response_model=list[PrestamoLeer])
+def listar_prestamos(
+    activos: bool | None = None,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    consulta = sesion.query(Prestamo).order_by(Prestamo.id)
+    if activos is True:
+        consulta = consulta.filter(Prestamo.fecha_devolucion.is_(None))
+    elif activos is False:
+        consulta = consulta.filter(Prestamo.fecha_devolucion.is_not(None))
+    return consulta.all()
 
 
 # Va al final a propósito: FastAPI revisa las rutas en el orden en que se declaran, y este

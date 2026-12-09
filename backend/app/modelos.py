@@ -103,6 +103,8 @@ class Prestamo(Base):
     libro_id: Mapped[int] = mapped_column(ForeignKey("libros.id"))
     fecha_inicio: Mapped[date] = mapped_column(default=date.today)
     fecha_entrega: Mapped[date]
+    # None mientras el libro siga prestado; la fecha en que volvió, cuando se devuelve.
+    fecha_devolucion: Mapped[date | None]
 
     usuario: Mapped["Usuario"] = relationship(back_populates="prestamos")
     libro: Mapped["Libro"] = relationship(back_populates="prestamos")

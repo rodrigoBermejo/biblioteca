@@ -1,5 +1,5 @@
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from app.api import app
@@ -9,7 +9,7 @@ from app.excepciones import ErrorDelProveedorIA
 from app.ia import Recomendacion, obtener_recomendador
 from fastapi.testclient import TestClient
 from jose import jwt
-from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro, Prestamo
+from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro, Prestamo, Usuario
 from app.seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
 from semilla import sembrar_bibliotecaria
 from sqlalchemy import func
@@ -302,6 +302,72 @@ def test_listar_categorias_sin_token_responde_200_ordenadas_por_id(cliente, sesi
     ids = [categoria["id"] for categoria in respuesta.json()]
     assert ids == sorted(ids)
     assert {"id": primera.id, "nombre": "Categoría de pruebas renombrada"} in respuesta.json()
+
+
+# --- Usuarios y préstamos: datos personales, solo con token -----------------------------------
+
+
+@pytest.mark.parametrize("ruta", ["/usuarios", "/prestamos"])
+def test_listar_usuarios_o_prestamos_sin_token_responde_401(cliente, ruta):
+    respuesta = cliente.get(ruta)
+
+    assert respuesta.status_code == 401
+
+
+def test_listar_usuarios_con_token_responde_200_ordenados_por_id(
+    cliente, sesion, encabezados_con_token
+):
+    # Mismo truco que con autores y editoriales: la usuaria renombrada queda al final de la tabla.
+    lectora = Usuario(nombre="Lectora de pruebas", edad=30, direccion="Calle de pruebas 1")
+    sesion.add(lectora)
+    sesion.flush()
+    sesion.add(Usuario(nombre="Segundo lector de pruebas", edad=40, direccion="Calle de pruebas 2"))
+    sesion.flush()
+    lectora.nombre = "Lectora de pruebas renombrada"
+    sesion.flush()
+
+    respuesta = cliente.get("/usuarios", headers=encabezados_con_token)
+
+    assert respuesta.status_code == 200
+    ids = [usuario["id"] for usuario in respuesta.json()]
+    assert ids == sorted(ids)
+    assert {
+        "id": lectora.id,
+        "nombre": "Lectora de pruebas renombrada",
+        "edad": 30,
+        "direccion": "Calle de pruebas 1",
+    } in respuesta.json()
+
+
+def test_listar_prestamos_activos_no_trae_los_devueltos(
+    cliente, sesion, datos, encabezados_con_token
+):
+    lectora = Usuario(nombre="Lectora de pruebas", edad=30, direccion="Calle de pruebas 1")
+    sesion.add(lectora)
+    sesion.flush()
+    libro_id = sesion.query(Libro.id).filter_by(autor_id=datos["autor_id"]).first()[0]
+    hoy = date.today()
+    devuelto = Prestamo(
+        usuario_id=lectora.id,
+        libro_id=libro_id,
+        fecha_inicio=hoy - timedelta(days=10),
+        fecha_entrega=hoy - timedelta(days=3),
+        fecha_devolucion=hoy - timedelta(days=4),
+    )
+    activo = Prestamo(usuario_id=lectora.id, libro_id=libro_id, fecha_entrega=hoy + timedelta(days=7))
+    sesion.add_all([devuelto, activo])
+    sesion.flush()
+
+    def ids(parametros):
+        respuesta = cliente.get("/prestamos", params=parametros, headers=encabezados_con_token)
+        assert respuesta.status_code == 200
+        return {prestamo["id"] for prestamo in respuesta.json()}
+
+    assert activo.id in ids({"activos": "true"})
+    assert devuelto.id not in ids({"activos": "true"})
+    assert devuelto.id in ids({"activos": "false"})
+    assert activo.id not in ids({"activos": "false"})
+    assert {activo.id, devuelto.id} <= ids({})
 
 
 # --- Recomendador del mostrador ---------------------------------------------------------------

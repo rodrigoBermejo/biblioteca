@@ -42,12 +42,21 @@ def sembrar_catalogo(sesion, catalogo):
 
     pedro_paramo = rulfo.libros[0]
     recuerdos = garro.libros[0]
-    entrega = date.today() + timedelta(days=14)
+    hoy = date.today()
+    entrega = hoy + timedelta(days=14)
     sesion.add_all(
         [
+            # Beto tuvo Pedro Páramo antes y ya lo devolvió: un libro no está prestado a dos
+            # personas a la vez.
+            Prestamo(
+                usuario_id=beto.id,
+                libro_id=pedro_paramo.id,
+                fecha_inicio=hoy - timedelta(days=20),
+                fecha_entrega=hoy - timedelta(days=6),
+                fecha_devolucion=hoy - timedelta(days=7),
+            ),
             Prestamo(usuario_id=karla.id, libro_id=pedro_paramo.id, fecha_entrega=entrega),
             Prestamo(usuario_id=karla.id, libro_id=recuerdos.id, fecha_entrega=entrega),
-            Prestamo(usuario_id=beto.id, libro_id=pedro_paramo.id, fecha_entrega=entrega),
         ]
     )
     sesion.commit()

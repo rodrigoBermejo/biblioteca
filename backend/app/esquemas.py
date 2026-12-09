@@ -1,3 +1,5 @@
+from datetime import date
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -20,6 +22,26 @@ class CategoriaLeer(BaseModel):
 
     id: int
     nombre: str
+
+
+class UsuarioLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    edad: int
+    direccion: str
+
+
+class PrestamoLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    usuario_id: int
+    libro_id: int
+    fecha_inicio: date
+    fecha_entrega: date
+    fecha_devolucion: date | None
 
 
 class LibroLeer(BaseModel):

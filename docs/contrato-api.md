@@ -7,8 +7,8 @@ Sacado de `backend/app/` y de `/openapi.json`; los ejemplos y mensajes son respu
 **Token:** `POST /login` recibe un formulario `application/x-www-form-urlencoded` (no JSON) con
 `username` (el correo) y `password`. El token dura `MINUTOS_VIGENCIA` minutos (30 en
 `backend/.env.example`) y se manda como
-`Authorization: Bearer <access_token>`. Lo piden `POST`, `PUT` y `DELETE` de libros y
-`POST /recomendaciones`.
+`Authorization: Bearer <access_token>`. Lo piden `POST`, `PUT` y `DELETE` de libros,
+`POST /recomendaciones`, y `GET /usuarios` y `GET /prestamos`, que traen datos personales.
 
 ## El front en `/`
 
@@ -32,6 +32,8 @@ solo en rutas que no existen:
 | GET | `/autores` | no | — | 200, lista ordenada por id |
 | GET | `/editoriales` | no | — | 200, lista ordenada por id |
 | GET | `/categorias` | no | — | 200, lista ordenada por id |
+| GET | `/usuarios` | sí | — | 200, lista ordenada por id |
+| GET | `/prestamos` | sí | query `activos` (opcional): `true` solo los que siguen prestados, `false` solo los devueltos | 200, lista ordenada por id |
 | GET | `/libros` | no | query `skip` (≥0, def. 0), `limit` (1–100, def. 10), `autor_id` (opcional) | 200, lista ordenada por id |
 | GET | `/libros/{libro_id}` | no | `libro_id` entero | 200 |
 | POST | `/libros` | sí | JSON `{nombre, autor_id, editorial_id, categoria_id}` | 201, el libro creado |
@@ -58,6 +60,9 @@ POST /login           username=ximena@inadaptados.mx&password=…
 GET /autores          → [{"id":1,"nombre":"Juan Rulfo"},{"id":2,"nombre":"Elena Garro"}]
 GET /editoriales      → [{"id":1,"nombre":"Fondo de Cultura Económica"},{"id":2,"nombre":"Joaquín Mortiz"}]
 GET /categorias       → [{"id":1,"nombre":"Novela"},{"id":2,"nombre":"Cuento"},{"id":3,"nombre":"Ensayo"}]
+GET /usuarios         → [{"id":1,"nombre":"Karla Pedroza","edad":22,"direccion":"Calle Nieto 305"}, …]
+GET /prestamos?activos=true
+  → [{"id":2,"usuario_id":1,"libro_id":1,"fecha_inicio":"2026-12-09","fecha_entrega":"2026-12-23","fecha_devolucion":null}, …]
 GET /libros?autor_id=1
   → [{"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1,"categoria_id":1},
      {"id":2,"nombre":"El llano en llamas","autor_id":1,"editorial_id":1,"categoria_id":2}]
@@ -86,8 +91,8 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el 422, donde `detail` es una l
 | 400 | La editorial no existe | POST, PUT libros | `No existe una editorial con ese id: 999999` |
 | 400 | La categoría no existe | POST, PUT libros | `No existe una categoría con ese id: 999999` |
 | 401 | Correo o contraseña mal | `/login` | `Correo o contraseña incorrectos` |
-| 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros; `/recomendaciones` | `Not authenticated` |
-| 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros; `/recomendaciones` | `Token inválido o vencido` |
+| 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros; `/recomendaciones`; GET `/usuarios`, `/prestamos` | `Not authenticated` |
+| 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros; `/recomendaciones`; GET `/usuarios`, `/prestamos` | `Token inválido o vencido` |
 | 404 | El libro no existe | GET, PUT, DELETE `/libros/{id}` | `No existe un libro con id 999999` |
 | 404 | La ruta no existe y se pidió con `GET` (también `GET /libros/`, con diagonal al final) | cualquiera | `Not Found` |
 | 404 | El catálogo no tiene ni un libro (no se llama a Gemini) | `/recomendaciones` | `El catálogo está vacío: no hay libros que recomendar` |
@@ -119,6 +124,7 @@ Formato del 422 (mensajes de Pydantic, en inglés):
 | Falta un campo | `["body","editorial_id"]` | `Field required` (uno por campo faltante) |
 | `limit` > 100 / < 1 | `["query","limit"]` | `Input should be less than or equal to 100` / `… greater than or equal to 1` |
 | `skip` < 0 | `["query","skip"]` | `Input should be greater than or equal to 0` |
+| `activos` que no es booleano | `["query","activos"]` | `Input should be a valid boolean, unable to interpret input` |
 | `autor_id` o `libro_id` no numérico | `["query","autor_id"]` / `["path","libro_id"]` | `Input should be a valid integer, unable to parse string as an integer` |
 | `/login` sin campos o mandado como JSON | `["body","username"]`, `["body","password"]` | `Field required` |
 | `gusto` de menos de 3 / más de 300 | `["body","gusto"]` | `String should have at least 3 characters` / `… at most 300 characters` |
