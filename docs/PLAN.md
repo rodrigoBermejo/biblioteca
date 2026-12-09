@@ -139,7 +139,7 @@ nula.
 1. Excepciones: `PrestamoNoEncontradoError`, `PrestamoYaDevueltoError`.
 2. `Circulacion.devolver(prestamo_id)` pone `fecha_devolucion = date.today()`.
 3. Ruta con token: 200 con el préstamo; no existe → 404; ya devuelto → 409.
-4. Pruebas: devolver → 200 con la fecha de hoy; devolver dos veces → 409; préstamo inexistente → 404;
+4. Pruebas: devolver → 200 con la fecha de hoy; sin token → 401; devolver dos veces → 409; préstamo inexistente → 404;
    tras devolverlo, el mismo libro se puede volver a prestar → 201.
 
 - **Comprobación:** `& $py -m pytest backend` → `54 passed`.

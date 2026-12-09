@@ -389,7 +389,7 @@ def pedido_de_prestamo(usuario_id, libro_id, dias=14):
 
 
 def test_prestar_un_libro_con_token_responde_201_y_queda_sin_devolver(
-    cliente, lectora_y_libro, encabezados_con_token
+    cliente, sesion, lectora_y_libro, encabezados_con_token
 ):
     usuario_id, libro_id = lectora_y_libro
 
@@ -398,6 +398,7 @@ def test_prestar_un_libro_con_token_responde_201_y_queda_sin_devolver(
     )
 
     assert respuesta.status_code == 201
+    assert not sesion.new  # el préstamo se guardó con commit, no quedó pendiente
     prestamo = respuesta.json()
     assert prestamo["usuario_id"] == usuario_id
     assert prestamo["libro_id"] == libro_id
@@ -468,6 +469,73 @@ def test_prestar_con_fecha_de_entrega_hoy_o_antes_responde_422(
     error = respuesta.json()["detail"][0]
     assert error["loc"] == ["body", "fecha_entrega"]
     assert error["msg"] == "Value error, La fecha de entrega tiene que ser posterior a hoy"
+
+
+# --- Registrar la devolución: PATCH /prestamos/{id}/devolucion ---------------------------------
+
+
+@pytest.fixture
+def prestamo_id(cliente, lectora_y_libro, encabezados_con_token):
+    """Un préstamo recién hecho por la API, todavía sin devolver."""
+    respuesta = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(*lectora_y_libro), headers=encabezados_con_token
+    )
+    assert respuesta.status_code == 201
+    return respuesta.json()["id"]
+
+
+def test_devolver_un_prestamo_responde_200_con_la_fecha_de_hoy(
+    cliente, sesion, prestamo_id, encabezados_con_token
+):
+    respuesta = cliente.patch(f"/prestamos/{prestamo_id}/devolucion", headers=encabezados_con_token)
+
+    assert respuesta.status_code == 200
+    # Si la ruta olvidara el commit, la prueba vería el cambio igual (es la misma sesión), pero
+    # el préstamo quedaría como cambio pendiente sin guardar.
+    assert not sesion.dirty
+    assert respuesta.json()["id"] == prestamo_id
+    assert respuesta.json()["fecha_devolucion"] == date.today().isoformat()
+
+
+def test_devolver_sin_token_responde_401(cliente, prestamo_id):
+    respuesta = cliente.patch(f"/prestamos/{prestamo_id}/devolucion")
+
+    assert respuesta.status_code == 401
+
+
+def test_devolver_dos_veces_el_mismo_prestamo_responde_409(
+    cliente, prestamo_id, encabezados_con_token
+):
+    primera = cliente.patch(f"/prestamos/{prestamo_id}/devolucion", headers=encabezados_con_token)
+    assert primera.status_code == 200
+
+    segunda = cliente.patch(f"/prestamos/{prestamo_id}/devolucion", headers=encabezados_con_token)
+
+    assert segunda.status_code == 409
+    assert segunda.json() == {
+        "detail": f"El préstamo {prestamo_id} ya se devolvió el {date.today().isoformat()}"
+    }
+
+
+def test_devolver_un_prestamo_que_no_existe_responde_404(cliente, encabezados_con_token):
+    respuesta = cliente.patch("/prestamos/999999/devolucion", headers=encabezados_con_token)
+
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"detail": "No existe un préstamo con id 999999"}
+
+
+def test_un_libro_devuelto_se_puede_volver_a_prestar(
+    cliente, lectora_y_libro, prestamo_id, encabezados_con_token
+):
+    devolucion = cliente.patch(f"/prestamos/{prestamo_id}/devolucion", headers=encabezados_con_token)
+    assert devolucion.status_code == 200
+
+    respuesta = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(*lectora_y_libro), headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 201
+    assert respuesta.json()["id"] != prestamo_id
 
 
 # --- Recomendador del mostrador ---------------------------------------------------------------

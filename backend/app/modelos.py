@@ -1,6 +1,7 @@
 from datetime import date
 
 from app.basedatos import Base
+from app.excepciones import PrestamoYaDevueltoError
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -108,6 +109,14 @@ class Prestamo(Base):
 
     usuario: Mapped["Usuario"] = relationship(back_populates="prestamos")
     libro: Mapped["Libro"] = relationship(back_populates="prestamos")
+
+    def devolver(self):
+        """Marca hoy como el día en que el libro volvió al estante."""
+        if self.fecha_devolucion is not None:
+            raise PrestamoYaDevueltoError(
+                f"El préstamo {self.id} ya se devolvió el {self.fecha_devolucion.isoformat()}"
+            )
+        self.fecha_devolucion = date.today()
 
     def __repr__(self):
         return f"<Prestamo usuario={self.usuario_id} libro={self.libro_id}>"

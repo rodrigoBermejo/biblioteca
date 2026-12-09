@@ -1,13 +1,14 @@
 from app.excepciones import (
     LibroNoEncontradoError,
     LibroPrestadoError,
+    PrestamoNoEncontradoError,
     UsuarioNoEncontradoError,
 )
 from app.modelos import Libro, Prestamo, Usuario
 
 
 class Circulacion:
-    """El mostrador de préstamos: presta libros.
+    """El mostrador de préstamos: presta libros y recibe devoluciones.
 
     Como `Catalogo`, guarda la sesión y lanza excepciones del dominio en vez de devolver
     `None`; quien la usa (la API) decide qué código HTTP corresponde a cada una.
@@ -36,3 +37,11 @@ class Circulacion:
             .filter(Prestamo.libro_id == libro_id, Prestamo.fecha_devolucion.is_(None))
             .first()
         )
+
+    def devolver(self, prestamo_id):
+        prestamo = self._sesion.get(Prestamo, prestamo_id)
+        if prestamo is None:
+            raise PrestamoNoEncontradoError(f"No existe un préstamo con id {prestamo_id}")
+        prestamo.devolver()
+        self._sesion.commit()
+        return prestamo

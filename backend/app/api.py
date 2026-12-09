@@ -21,6 +21,8 @@ from app.excepciones import (
     ErrorDelProveedorIA,
     LibroNoEncontradoError,
     LibroPrestadoError,
+    PrestamoNoEncontradoError,
+    PrestamoYaDevueltoError,
     UsuarioNoEncontradoError,
 )
 from app.ia import obtener_recomendador
@@ -228,6 +230,20 @@ def prestar_libro(
     except (UsuarioNoEncontradoError, LibroNoEncontradoError) as error:
         raise HTTPException(status_code=400, detail=str(error))
     except LibroPrestadoError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@app.patch("/prestamos/{prestamo_id}/devolucion", response_model=PrestamoLeer)
+def registrar_devolucion(
+    prestamo_id: int,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    try:
+        return Circulacion(sesion).devolver(prestamo_id)
+    except PrestamoNoEncontradoError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except PrestamoYaDevueltoError as error:
         raise HTTPException(status_code=409, detail=str(error))
 
 
