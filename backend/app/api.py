@@ -4,6 +4,7 @@ from app.basedatos import obtener_sesion
 from app.catalogo import Catalogo
 from app.esquemas import (
     AutorLeer,
+    CategoriaLeer,
     EditorialLeer,
     LibroActualizar,
     LibroCrear,
@@ -17,7 +18,7 @@ from app.ia import obtener_recomendador
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
-from app.modelos import Autor, Bibliotecario, Editorial, Libro
+from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro
 from app.seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from sqlalchemy.orm import Session
 
@@ -171,6 +172,11 @@ def listar_autores(sesion: Session = Depends(obtener_sesion)):
 @app.get("/editoriales", response_model=list[EditorialLeer])
 def listar_editoriales(sesion: Session = Depends(obtener_sesion)):
     return sesion.query(Editorial).order_by(Editorial.id).all()
+
+
+@app.get("/categorias", response_model=list[CategoriaLeer])
+def listar_categorias(sesion: Session = Depends(obtener_sesion)):
+    return sesion.query(Categoria).order_by(Categoria.id).all()
 
 
 # Va al final a propósito: FastAPI revisa las rutas en el orden en que se declaran, y este

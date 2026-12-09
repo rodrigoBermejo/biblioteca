@@ -9,7 +9,7 @@ from app.excepciones import ErrorDelProveedorIA
 from app.ia import Recomendacion, obtener_recomendador
 from fastapi.testclient import TestClient
 from jose import jwt
-from app.modelos import Autor, Bibliotecario, Editorial, Libro, Prestamo
+from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro, Prestamo
 from app.seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
 from semilla import sembrar_bibliotecaria
 from sqlalchemy import func
@@ -257,6 +257,24 @@ def test_listar_editoriales_sin_token_responde_200_ordenadas_por_id(cliente, ses
         "id": datos["editorial_id"],
         "nombre": "Editorial de pruebas renombrada",
     } in respuesta.json()
+
+
+def test_listar_categorias_sin_token_responde_200_ordenadas_por_id(cliente, sesion):
+    # Mismo truco que con autores y editoriales: la categoría renombrada queda al final de la tabla.
+    primera = Categoria(nombre="Categoría de pruebas")
+    sesion.add(primera)
+    sesion.flush()
+    sesion.add(Categoria(nombre="Segunda categoría de pruebas"))
+    sesion.flush()
+    primera.nombre = "Categoría de pruebas renombrada"
+    sesion.flush()
+
+    respuesta = cliente.get("/categorias")
+
+    assert respuesta.status_code == 200
+    ids = [categoria["id"] for categoria in respuesta.json()]
+    assert ids == sorted(ids)
+    assert {"id": primera.id, "nombre": "Categoría de pruebas renombrada"} in respuesta.json()
 
 
 # --- Recomendador del mostrador ---------------------------------------------------------------

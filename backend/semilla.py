@@ -4,8 +4,21 @@ from app.basedatos import Sesion
 from app.catalogo import Catalogo
 from app.config import configuracion
 from app.excepciones import LibroNoEncontradoError
-from app.modelos import Autor, Bibliotecario, Editorial, Prestamo, Usuario
+from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Prestamo, Usuario
 from app.seguridad import hashear, verificar_contrasena
+
+
+CATEGORIAS = ["Novela", "Cuento", "Ensayo"]
+
+
+def sembrar_categorias(sesion):
+    """Agrega las categorías de demo que falten, buscándolas por nombre: nunca las duplica."""
+    existentes = {nombre for (nombre,) in sesion.query(Categoria.nombre)}
+    nuevas = [Categoria(nombre=nombre) for nombre in CATEGORIAS if nombre not in existentes]
+    if nuevas:
+        sesion.add_all(nuevas)
+        sesion.commit()
+        print("Categorías sembradas:", [categoria.nombre for categoria in nuevas])
 
 
 def sembrar_catalogo(sesion, catalogo):
@@ -74,10 +87,13 @@ def sembrar_bibliotecaria(sesion):
 
 
 def sembrar(sesion):
-    """Siembra el catálogo solo si no hay libros, y a la bibliotecaria solo si no existe.
+    """Siembra las categorías que falten, el catálogo solo si no hay libros, y a la
+    bibliotecaria solo si no existe.
 
     Se puede correr las veces que sea: nunca duplica nada.
     """
+    sembrar_categorias(sesion)
+
     catalogo = Catalogo(sesion)
     if catalogo.total_libros() > 0:
         print("Ya hay libros en el catálogo; no vuelvo a sembrarlo.")

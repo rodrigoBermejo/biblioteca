@@ -33,6 +33,16 @@ class Editorial(Base):
         return f"<Editorial {self.id}: {self.nombre}>"
 
 
+class Categoria(Base):
+    __tablename__ = "categorias"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(50), unique=True)
+
+    def __repr__(self):
+        return f"<Categoria {self.id}: {self.nombre}>"
+
+
 class Libro(Base):
     __tablename__ = "libros"
 

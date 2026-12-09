@@ -31,6 +31,7 @@ solo en rutas que no existen:
 | POST | `/login` | no | form `username`, `password` | 200 |
 | GET | `/autores` | no | — | 200, lista ordenada por id |
 | GET | `/editoriales` | no | — | 200, lista ordenada por id |
+| GET | `/categorias` | no | — | 200, lista ordenada por id |
 | GET | `/libros` | no | query `skip` (≥0, def. 0), `limit` (1–100, def. 10), `autor_id` (opcional) | 200, lista ordenada por id |
 | GET | `/libros/{libro_id}` | no | `libro_id` entero | 200 |
 | POST | `/libros` | sí | JSON `{nombre, autor_id, editorial_id}` | 201, el libro creado |
@@ -56,6 +57,7 @@ POST /login           username=ximena@inadaptados.mx&password=…
                       → {"access_token":"eyJhbGciOiJIUzI1NiIs…","token_type":"bearer"}
 GET /autores          → [{"id":1,"nombre":"Juan Rulfo"},{"id":2,"nombre":"Elena Garro"}]
 GET /editoriales      → [{"id":1,"nombre":"Fondo de Cultura Económica"},{"id":2,"nombre":"Joaquín Mortiz"}]
+GET /categorias       → [{"id":1,"nombre":"Novela"},{"id":2,"nombre":"Cuento"},{"id":3,"nombre":"Ensayo"}]
 GET /libros?autor_id=1
   → [{"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1},
      {"id":2,"nombre":"El llano en llamas","autor_id":1,"editorial_id":1}]
