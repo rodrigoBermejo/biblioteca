@@ -41,6 +41,23 @@ class LibroActualizar(LibroCrear):
     pass
 
 
+class PedidoDeRecomendacion(BaseModel):
+    gusto: str = Field(min_length=3, max_length=300)
+
+    @field_validator("gusto")
+    @classmethod
+    def no_solo_espacios(cls, valor: str) -> str:
+        if not valor.strip():
+            raise ValueError("El gusto no puede ser solo espacios")
+        return valor
+
+
+class RecomendacionLeer(BaseModel):
+    libro_id: int
+    nombre: str
+    motivo: str
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"

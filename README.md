@@ -88,15 +88,26 @@ Viven en `backend/.env`. Ese archivo tiene secretos y **nunca se sube a git**; l
 | `MINUTOS_VIGENCIA` | Minutos que dura un token antes de vencer | `30` |
 | `CORREO_BIBLIOTECARIA` | Correo de la bibliotecaria que se siembra | `ximena@inadaptados.mx` |
 | `CONTRASENA_BIBLIOTECARIA` | Su contraseña para iniciar sesión | la que tú elijas |
+| `GEMINI_API_KEY` | Key de Gemini para el recomendador. **Opcional**: sin ella la API arranca y solo `/recomendaciones` responde 503 | la tuya (ver abajo) |
+| `MODELO_GEMINI` | Modelo de Gemini que usa el recomendador | `gemini-3.5-flash-lite` |
 
-Si falta una variable o tiene un valor inválido, el programa no arranca y te dice cuál es.
+Si falta una variable obligatoria o tiene un valor inválido, el programa no arranca y te dice cuál es.
+
+### Cómo conseguir la key de Gemini
+
+1. Entra a [Google AI Studio](https://aistudio.google.com/apikey) con tu cuenta de Google.
+2. Da clic en **Create API key** y cópiala.
+3. Pégala en `backend/.env` como `GEMINI_API_KEY=tu-key` y reinicia la API.
+
+La key es tuya y es un secreto: va solo en `backend/.env`, nunca en el código, en una prueba ni en
+un mensaje. Las pruebas no la necesitan: usan un recomendador falso y no gastan créditos.
 
 ## Estructura
 
 ```
 biblioteca/
 ├── iniciar.py           prepara la base y levanta la API
-├── README.md · CLAUDE.md · .gitignore
+├── README.md · CLAUDE.md · LICENSE · .gitignore
 ├── docs/
 │   └── arquitectura.md  cómo se conectan los módulos y qué hace cada ruta
 └── backend/
@@ -107,6 +118,7 @@ biblioteca/
     │   ├── config.py        lee el .env con pydantic-settings
     │   ├── esquemas.py      modelos de Pydantic (entrada y salida)
     │   ├── excepciones.py   errores de dominio
+    │   ├── ia.py            el recomendador: le pide a Gemini hasta 3 libros del catálogo
     │   ├── modelos.py       tablas de la base
     │   └── seguridad.py     contraseñas con bcrypt y tokens JWT
     ├── alembic/ · alembic.ini   migraciones del esquema
@@ -130,9 +142,15 @@ biblioteca/
 | `POST` | `/libros` | Sí |
 | `PUT` | `/libros/{id}` | Sí |
 | `DELETE` | `/libros/{id}` | Sí |
+| `POST` | `/recomendaciones` | Sí |
 
 En `/` está el front: abre <http://127.0.0.1:8000/> para ver el catálogo y entrar al panel con el
 correo y la contraseña de la bibliotecaria del `.env`. Es HTML, CSS y JavaScript sin build, en
 `backend/app/web/`, y FastAPI lo sirve con `StaticFiles`. Cada ruta con ejemplos y mensajes de error
 exactos está en [docs/contrato-api.md](docs/contrato-api.md); cómo se conectan los módulos, en
 [docs/arquitectura.md](docs/arquitectura.md).
+
+## Licencia
+
+[MIT](LICENSE): puedes usar, copiar, modificar y compartir este código, también en tus propios
+proyectos, siempre que conserves el aviso de copyright.

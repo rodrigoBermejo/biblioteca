@@ -7,7 +7,8 @@ Sacado de `backend/app/` y de `/openapi.json`; los ejemplos y mensajes son respu
 **Token:** `POST /login` recibe un formulario `application/x-www-form-urlencoded` (no JSON) con
 `username` (el correo) y `password`. El token dura `MINUTOS_VIGENCIA` minutos (30 en
 `backend/.env.example`) y se manda como
-`Authorization: Bearer <access_token>`. Solo `POST`, `PUT` y `DELETE` de libros lo piden.
+`Authorization: Bearer <access_token>`. Lo piden `POST`, `PUT` y `DELETE` de libros y
+`POST /recomendaciones`.
 
 ## El front en `/`
 
@@ -35,9 +36,17 @@ solo en rutas que no existen:
 | POST | `/libros` | sí | JSON `{nombre, autor_id, editorial_id}` | 201, el libro creado |
 | PUT | `/libros/{libro_id}` | sí | JSON `{nombre, autor_id, editorial_id}` (reemplazo completo) | 200, el libro actualizado |
 | DELETE | `/libros/{libro_id}` | sí | — | 204, sin cuerpo |
+| POST | `/recomendaciones` | sí | JSON `{gusto}` | 200, lista de 0 a 3 `{libro_id, nombre, motivo}` |
 
 Reglas del cuerpo de un libro: `nombre` de 1 a 200 caracteres y no solo espacios; `autor_id` y
 `editorial_id` enteros ≥ 1 que existan. `autor_id` se filtra antes de aplicar `skip`/`limit`.
+
+**Recomendador del mostrador.** `POST /recomendaciones` le manda a Gemini el catálogo completo (id,
+nombre, autor y editorial) y el `gusto` del lector, de 3 a 300 caracteres y no solo espacios. La
+API descarta los `libro_id` que no existen en el catálogo (el modelo puede inventarlos) y los
+repetidos, y devuelve como máximo 3; `nombre` sale de la base, `motivo` lo escribe Gemini. Si
+ninguno sobrevive, responde 200 con `[]`. Necesita `GEMINI_API_KEY` en `backend/.env`; el modelo
+es `MODELO_GEMINI` y Gemini tiene 20 segundos para responder.
 
 ## Ejemplos
 
@@ -57,7 +66,11 @@ PUT /libros/309       {"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"ed
                       → 200 {"id":309,"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2}
 DELETE /libros/309    → 204 (cuerpo vacío)
 DELETE /libros/1      → 409 {"detail":"El libro 1 tiene 2 préstamos"}
+POST /recomendaciones {"gusto":"le gustó Pedro Páramo, quiere algo corto y mexicano"}
+  → 200 [{"libro_id":2,"nombre":"El llano en llamas","motivo":"…"}, …]
 ```
+
+El `motivo` de `/recomendaciones` lo redacta Gemini: cambia de una llamada a otra.
 
 El `id` de un libro nuevo lo asigna la base: no lo mandes en el cuerpo ni supongas su valor.
 
@@ -70,16 +83,22 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el 422, donde `detail` es una l
 | 400 | El autor no existe | POST, PUT libros | `No existe un autor con ese id: 999999` |
 | 400 | La editorial no existe | POST, PUT libros | `No existe una editorial con ese id: 999999` |
 | 401 | Correo o contraseña mal | `/login` | `Correo o contraseña incorrectos` |
-| 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros | `Not authenticated` |
-| 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros | `Token inválido o vencido` |
+| 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros; `/recomendaciones` | `Not authenticated` |
+| 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros; `/recomendaciones` | `Token inválido o vencido` |
 | 404 | El libro no existe | GET, PUT, DELETE `/libros/{id}` | `No existe un libro con id 999999` |
 | 404 | La ruta no existe y se pidió con `GET` (también `GET /libros/`, con diagonal al final) | cualquiera | `Not Found` |
+| 404 | El catálogo no tiene ni un libro (no se llama a Gemini) | `/recomendaciones` | `El catálogo está vacío: no hay libros que recomendar` |
 | 405 | La ruta no existe y se pidió con otro método (`POST /nada`), o el método no va con la ruta (`PATCH /libros/1`) | cualquiera | `Method Not Allowed` |
 | 409 | Borrar un libro con préstamos | DELETE `/libros/{id}` | `El libro 1 tiene 2 préstamos` |
 | 422 | Datos que no pasan la validación | ver abajo | lista de Pydantic |
+| 502 | Gemini respondió con un error | `/recomendaciones` | `Gemini respondió con un error 500: Internal error` (código y mensaje de Gemini) |
+| 502 | Cualquier otra falla con Gemini (sin conexión, respuesta que no es el JSON pedido…) | `/recomendaciones` | `No se pudo obtener una recomendación de Gemini (ConnectError)` (nombre del error) |
+| 503 | Falta `GEMINI_API_KEY` en `backend/.env` | `/recomendaciones` | `El recomendador no está configurado: falta GEMINI_API_KEY en backend/.env` |
+| 504 | Gemini tardó más de 20 segundos | `/recomendaciones` | `Gemini tardó más de 20 segundos en responder` |
 
 Orden de los chequeos: primero el token (401), luego la validación (422), luego el libro (404) y
-al final autor y editorial (400, primero el autor).
+al final autor y editorial (400, primero el autor). En `/recomendaciones`: token (401), validación
+(422), catálogo vacío (404) y al final Gemini (503, 504 o 502).
 
 Formato del 422 (mensajes de Pydantic, en inglés):
 
@@ -99,3 +118,5 @@ Formato del 422 (mensajes de Pydantic, en inglés):
 | `skip` < 0 | `["query","skip"]` | `Input should be greater than or equal to 0` |
 | `autor_id` o `libro_id` no numérico | `["query","autor_id"]` / `["path","libro_id"]` | `Input should be a valid integer, unable to parse string as an integer` |
 | `/login` sin campos o mandado como JSON | `["body","username"]`, `["body","password"]` | `Field required` |
+| `gusto` de menos de 3 / más de 300 | `["body","gusto"]` | `String should have at least 3 characters` / `… at most 300 characters` |
+| `gusto` solo espacios | `["body","gusto"]` | `Value error, El gusto no puede ser solo espacios` |
