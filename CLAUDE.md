@@ -92,9 +92,16 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
 - `api.py` — rutas. `GET /salud`, `GET /autores`, `GET /editoriales`, `GET /libros` y
   `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden el gafete. `/` queda libre para el
   front. El contrato completo, con mensajes de error exactos, está en `docs/contrato-api.md`: si
-  cambias una ruta o un mensaje, actualízalo. `GET /libros` va en tandas: `skip >= 0`, `limit` de 1 a 100 (10 por omisión), ordenado
+  cambias una ruta o un mensaje, actualízalo. `POST /recomendaciones` también pide el gafete. `GET /libros` va en tandas: `skip >= 0`, `limit` de 1 a 100 (10 por omisión), ordenado
   por id y con el filtro `autor_id` aplicado antes del recorte. Traduce excepciones de dominio a
   HTTP: 404 (libro no existe), 400 (autor o editorial inexistente), 409 (borrar un libro con préstamos).
+
+- `ia.py` — `recomendar(gusto, libros)`: el recomendador del mostrador con Gemini (`google-genai`,
+  `GEMINI_API_KEY` y `MODELO_GEMINI` del `.env`, opcionales). Salida estructurada con el esquema
+  Pydantic `Recomendaciones`; todo error sale como `ErrorDelProveedorIA` (503 sin key, 504 tiempo, 502
+  el resto). `POST /recomendaciones` lo recibe con `Depends(obtener_recomendador)` y descarta los ids
+  que no existen. Las pruebas lo cambian con `dependency_overrides`; `conftest.py` hace fallar a
+  cualquier prueba que intente crear un `genai.Client` real.
 
 `backend/semilla.py` — `sembrar(sesion)`: el catálogo solo si no hay libros, y a Ximena Ruvalcaba
 (`CORREO_BIBLIOTECARIA`, turno matutino) solo si su correo no existe. Si ya existe pero su hash no
@@ -126,5 +133,9 @@ y avisa; `--desde-cero` pide escribir el nombre de la base y la borra; luego `pr
 - **Uvicorn relanza la señal al apagarse.** Por eso `iniciar.py` atrapa `KeyboardInterrupt` y mapea
   `SIGBREAK` a `signal.default_int_handler`; sin eso, Ctrl+Break en Windows sale con código 3 sin
   despedirse.
+- **Gemini y la key vacía:** con `api_key=""` o `None`, `genai.Client` toma `GOOGLE_API_KEY` o
+  `GEMINI_API_KEY` de las variables del sistema. Por eso `ia.py` revisa `configuracion.gemini_api_key`
+  antes de crear el cliente. `google-genai` 3.8 usa `httpx2`, no `httpx`: el tiempo agotado llega
+  como `httpx2.TimeoutException` y `HttpOptions.timeout` va en milisegundos.
 - **Imports:** el objeto FastAPI se llama `app` y vive en el paquete `app` (`app.api:app`). Dentro del
   paquete se importa siempre con ruta completa (`from app.modelos import ...`), nunca por nombre suelto.

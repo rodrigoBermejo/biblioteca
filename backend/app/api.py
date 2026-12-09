@@ -6,9 +6,12 @@ from app.esquemas import (
     LibroActualizar,
     LibroCrear,
     LibroLeer,
+    PedidoDeRecomendacion,
+    RecomendacionLeer,
     Token,
 )
-from app.excepciones import LibroNoEncontradoError
+from app.excepciones import ErrorDelProveedorIA, LibroNoEncontradoError
+from app.ia import obtener_recomendador
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from app.modelos import Autor, Bibliotecario, Editorial, Libro
@@ -115,6 +118,43 @@ def borrar_libro(
         )
     sesion.delete(libro)
     sesion.commit()
+
+
+MAXIMO_DE_RECOMENDACIONES = 3
+
+
+@app.post("/recomendaciones", response_model=list[RecomendacionLeer])
+def recomendar_libros(
+    datos: PedidoDeRecomendacion,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+    recomendar=Depends(obtener_recomendador),
+):
+    libros = sesion.query(Libro).order_by(Libro.id).all()
+    if not libros:
+        raise HTTPException(
+            status_code=404, detail="El catálogo está vacío: no hay libros que recomendar"
+        )
+
+    try:
+        sugerencias = recomendar(datos.gusto, libros)
+    except ErrorDelProveedorIA as error:
+        raise HTTPException(status_code=error.codigo, detail=str(error))
+
+    # El modelo puede inventar un id o repetirlo: solo pasan los libros que sí están en el
+    # catálogo, una vez cada uno y nunca más de tres.
+    libros_por_id = {libro.id: libro for libro in libros}
+    recomendaciones = []
+    for sugerencia in sugerencias:
+        libro = libros_por_id.pop(sugerencia.libro_id, None)
+        if libro is None:
+            continue
+        recomendaciones.append(
+            RecomendacionLeer(libro_id=libro.id, nombre=libro.nombre, motivo=sugerencia.motivo)
+        )
+        if len(recomendaciones) == MAXIMO_DE_RECOMENDACIONES:
+            break
+    return recomendaciones
 
 
 @app.get("/autores", response_model=list[AutorLeer])

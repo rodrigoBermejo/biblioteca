@@ -11,7 +11,9 @@ basedatos.py          motor, Sesion, Base, obtener_sesion()
 modelos.py            Autor, Editorial, Libro, Usuario, Prestamo, Bibliotecario
       │
       ├── catalogo.py     Catalogo(sesion): lógica de los libros   (usa excepciones.py)
-      ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer, Token
+      ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer,
+      │                   PedidoDeRecomendacion, RecomendacionLeer, Token
+      ├── ia.py           recomendar(gusto, libros): le pide a Gemini hasta 3 libros
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
       │
 api.py                las rutas de FastAPI
@@ -58,6 +60,11 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
   eso `PUT` reemplaza el libro completo.
 - **`seguridad.py`** — guarda contraseñas con bcrypt, firma tokens JWT que duran `MINUTOS_VIGENCIA` y define
   `bibliotecario_actual`, la dependencia que exige un token válido.
+- **`ia.py`** — el recomendador del mostrador. `recomendar(gusto, libros)` le manda a Gemini (SDK
+  `google-genai`) el catálogo y el gusto del lector, y pide la respuesta como JSON con el esquema de
+  Pydantic `Recomendaciones`. Nunca deja escapar un error de la librería: lo convierte en
+  `ErrorDelProveedorIA` con su código (503 sin key, 504 si tarda más de 20 s, 502 cualquier otro).
+  La ruta lo recibe con `Depends(obtener_recomendador)`, así que las pruebas lo cambian por uno falso.
 - **`api.py`** — las rutas, y la traducción de errores de dominio a códigos HTTP. Cada ruta, con
   ejemplos y mensajes de error exactos, está en [`contrato-api.md`](contrato-api.md).
 
@@ -68,9 +75,10 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
 | 200 / 201 / 204 | Todo bien (201 al crear, 204 al borrar) |
 | 400 | El autor o la editorial que mandaste no existen |
 | 401 | Falta el token, es inválido, venció, no dice de quién es, o el correo ya no existe |
-| 404 | El libro no existe |
+| 404 | El libro no existe, o el catálogo está vacío al pedir una recomendación |
 | 409 | Quisiste borrar un libro que tiene préstamos |
 | 422 | Los datos no pasan la validación (nombre vacío, más de 200 caracteres, `skip` negativo…) |
+| 502 / 503 / 504 | Gemini falló, falta `GEMINI_API_KEY`, o Gemini tardó más de 20 segundos |
 
 `GET /libros` entrega los libros en tandas: `skip` (desde 0) dice cuántos saltarse y `limit` (de 1 a
 100, 10 por omisión) cuántos traer, siempre ordenados por id. Si filtras por `autor_id`, el filtro se

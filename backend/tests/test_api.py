@@ -5,11 +5,14 @@ import pytest
 from app.api import app
 from app.basedatos import obtener_sesion
 from app.config import configuracion
+from app.excepciones import ErrorDelProveedorIA
+from app.ia import Recomendacion, obtener_recomendador
 from fastapi.testclient import TestClient
 from jose import jwt
-from app.modelos import Autor, Bibliotecario, Editorial, Libro
+from app.modelos import Autor, Bibliotecario, Editorial, Libro, Prestamo
 from app.seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
 from semilla import sembrar_bibliotecaria
+from sqlalchemy import func
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -254,3 +257,132 @@ def test_listar_editoriales_sin_token_responde_200_ordenadas_por_id(cliente, ses
         "id": datos["editorial_id"],
         "nombre": "Editorial de pruebas renombrada",
     } in respuesta.json()
+
+
+# --- Recomendador del mostrador ---------------------------------------------------------------
+# Ninguna de estas pruebas habla con Gemini: cambian el recomendador por uno falso con
+# dependency_overrides, igual que se cambia la sesión. conftest.py además impide crear un
+# cliente real de Gemini.
+
+GUSTO = "le gustó Pedro Páramo, quiere algo corto y mexicano"
+
+
+def usar_recomendador_falso(funcion):
+    app.dependency_overrides[obtener_recomendador] = lambda: funcion
+
+
+def ids_de_los_libros_de_prueba(sesion, datos):
+    libros = sesion.query(Libro).filter_by(autor_id=datos["autor_id"]).order_by(Libro.id)
+    return [libro.id for libro in libros]
+
+
+def test_recomendar_sin_token_responde_401(cliente):
+    respuesta = cliente.post("/recomendaciones", json={"gusto": GUSTO})
+
+    assert respuesta.status_code == 401
+
+
+def test_recomendar_descarta_el_libro_que_el_modelo_invento(
+    cliente, sesion, datos, encabezados_con_token
+):
+    primero, segundo, _ = ids_de_los_libros_de_prueba(sesion, datos)
+    inventado = sesion.query(func.max(Libro.id)).scalar() + 1000
+    usar_recomendador_falso(
+        lambda gusto, libros: [
+            Recomendacion(libro_id=primero, motivo="Es corto."),
+            Recomendacion(libro_id=inventado, motivo="Este libro no existe."),
+            Recomendacion(libro_id=segundo, motivo="Es mexicano."),
+        ]
+    )
+
+    respuesta = cliente.post(
+        "/recomendaciones", json={"gusto": GUSTO}, headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.json() == [
+        {"libro_id": primero, "nombre": "Libro de pruebas 1", "motivo": "Es corto."},
+        {"libro_id": segundo, "nombre": "Libro de pruebas 2", "motivo": "Es mexicano."},
+    ]
+
+
+def test_si_el_proveedor_falla_responde_502_con_su_mensaje(cliente, encabezados_con_token):
+    def recomendador_que_falla(gusto, libros):
+        raise ErrorDelProveedorIA(502, "Gemini respondió con un error 500: Internal error")
+
+    usar_recomendador_falso(recomendador_que_falla)
+
+    respuesta = cliente.post(
+        "/recomendaciones", json={"gusto": GUSTO}, headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 502
+    assert respuesta.json() == {"detail": "Gemini respondió con un error 500: Internal error"}
+
+
+def test_sin_api_key_responde_503(cliente, encabezados_con_token, monkeypatch):
+    # Aquí corre el recomendar() de verdad: sin key ni siquiera crea el cliente de Gemini.
+    monkeypatch.setattr(configuracion, "gemini_api_key", "")
+
+    respuesta = cliente.post(
+        "/recomendaciones", json={"gusto": GUSTO}, headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 503
+    assert respuesta.json() == {
+        "detail": "El recomendador no está configurado: falta GEMINI_API_KEY en backend/.env"
+    }
+
+
+def test_con_el_catalogo_vacio_responde_404_sin_llamar_al_recomendador(
+    cliente, sesion, encabezados_con_token
+):
+    llamadas = []
+    usar_recomendador_falso(lambda gusto, libros: llamadas.append(gusto) or [])
+    # Se deshace al terminar la prueba, como todo lo demás.
+    sesion.query(Prestamo).delete()
+    sesion.query(Libro).delete()
+    sesion.flush()
+
+    respuesta = cliente.post(
+        "/recomendaciones", json={"gusto": GUSTO}, headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 404
+    assert respuesta.json() == {"detail": "El catálogo está vacío: no hay libros que recomendar"}
+    assert llamadas == []
+
+
+@pytest.mark.parametrize("gusto", ["ab", "   ", "a" * 301])
+def test_un_gusto_muy_corto_solo_espacios_o_muy_largo_responde_422(
+    cliente, encabezados_con_token, gusto
+):
+    usar_recomendador_falso(lambda gusto, libros: [])
+
+    respuesta = cliente.post(
+        "/recomendaciones", json={"gusto": gusto}, headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 422
+
+
+def test_recomienda_maximo_3_libros_y_sin_repetir(cliente, sesion, datos, encabezados_con_token):
+    cuarto = Libro(
+        nombre="Libro de pruebas 4", autor_id=datos["autor_id"], editorial_id=datos["editorial_id"]
+    )
+    sesion.add(cuarto)
+    sesion.flush()
+    primero, segundo, tercero, cuarto_id = ids_de_los_libros_de_prueba(sesion, datos)
+    usar_recomendador_falso(
+        lambda gusto, libros: [
+            Recomendacion(libro_id=libro_id, motivo=f"Motivo {numero}")
+            for numero, libro_id in enumerate([primero, primero, segundo, tercero, cuarto_id])
+        ]
+    )
+
+    respuesta = cliente.post(
+        "/recomendaciones", json={"gusto": GUSTO}, headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 200
+    assert [libro["libro_id"] for libro in respuesta.json()] == [primero, segundo, tercero]

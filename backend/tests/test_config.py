@@ -10,6 +10,8 @@ NOMBRES = [
     "MINUTOS_VIGENCIA",
     "CORREO_BIBLIOTECARIA",
     "CONTRASENA_BIBLIOTECARIA",
+    "GEMINI_API_KEY",
+    "MODELO_GEMINI",
 ]
 
 
@@ -58,3 +60,11 @@ def test_una_clave_secreta_corta_no_se_acepta(tmp_path, sin_variables_del_sistem
 def test_minutos_de_vigencia_que_no_son_numero_no_se_aceptan(tmp_path, sin_variables_del_sistema):
     with pytest.raises(RuntimeError, match="MINUTOS_VIGENCIA"):
         cargar_configuracion(escribir_env(tmp_path, MINUTOS_VIGENCIA="treinta"))
+
+
+def test_sin_gemini_api_key_la_configuracion_carga_igual(tmp_path, sin_variables_del_sistema):
+    # La key es opcional: sin ella la API arranca y solo el recomendador responde 503.
+    configuracion = cargar_configuracion(escribir_env(tmp_path))
+
+    assert configuracion.gemini_api_key == ""
+    assert configuracion.modelo_gemini
