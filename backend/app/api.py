@@ -2,22 +2,45 @@ from pathlib import Path
 
 from app.basedatos import obtener_sesion
 from app.catalogo import Catalogo
+from app.circulacion import Circulacion
 from app.esquemas import (
     AutorLeer,
+    BibliotecarioLeer,
+    CategoriaLeer,
     EditorialLeer,
     LibroActualizar,
     LibroCrear,
     LibroLeer,
     PedidoDeRecomendacion,
+    PrestamoCrear,
+    PrestamoLeer,
     RecomendacionLeer,
+    ResenaLeer,
     Token,
+    UsuarioLeer,
 )
-from app.excepciones import ErrorDelProveedorIA, LibroNoEncontradoError
+from app.excepciones import (
+    ErrorDelProveedorIA,
+    LibroNoEncontradoError,
+    LibroPrestadoError,
+    PrestamoNoEncontradoError,
+    PrestamoYaDevueltoError,
+    UsuarioNoEncontradoError,
+)
 from app.ia import obtener_recomendador
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
-from app.modelos import Autor, Bibliotecario, Editorial, Libro
+from app.modelos import (
+    Autor,
+    Bibliotecario,
+    Categoria,
+    Editorial,
+    Libro,
+    Prestamo,
+    Resena,
+    Usuario,
+)
 from app.seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from sqlalchemy.orm import Session
 
@@ -44,6 +67,11 @@ def revisar_referencias(datos: LibroCrear, sesion: Session) -> None:
             status_code=400,
             detail=f"No existe una editorial con ese id: {datos.editorial_id}",
         )
+    if sesion.get(Categoria, datos.categoria_id) is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No existe una categoría con ese id: {datos.categoria_id}",
+        )
 
 
 @app.get("/salud")
@@ -65,6 +93,12 @@ def login(
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
 
     return Token(access_token=crear_token(bibliotecario.correo))
+
+
+@app.get("/bibliotecarios/yo", response_model=BibliotecarioLeer)
+def ver_bibliotecario_actual(bibliotecario: Bibliotecario = Depends(bibliotecario_actual)):
+    # El gafete ya trae a quien inició sesión: no hace falta buscarlo otra vez.
+    return bibliotecario
 
 
 @app.get("/libros", response_model=list[LibroLeer])
@@ -171,6 +205,71 @@ def listar_autores(sesion: Session = Depends(obtener_sesion)):
 @app.get("/editoriales", response_model=list[EditorialLeer])
 def listar_editoriales(sesion: Session = Depends(obtener_sesion)):
     return sesion.query(Editorial).order_by(Editorial.id).all()
+
+
+@app.get("/categorias", response_model=list[CategoriaLeer])
+def listar_categorias(sesion: Session = Depends(obtener_sesion)):
+    return sesion.query(Categoria).order_by(Categoria.id).all()
+
+
+@app.get("/resenas", response_model=list[ResenaLeer])
+def listar_resenas(libro_id: int | None = None, sesion: Session = Depends(obtener_sesion)):
+    consulta = sesion.query(Resena).order_by(Resena.id)
+    if libro_id is not None:
+        consulta = consulta.filter_by(libro_id=libro_id)
+    return consulta.all()
+
+
+# Usuarios y préstamos traen datos personales (nombre, edad, dirección, qué lee cada quien):
+# solo los ve la bibliotecaria, con su gafete.
+@app.get("/usuarios", response_model=list[UsuarioLeer])
+def listar_usuarios(
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    return sesion.query(Usuario).order_by(Usuario.id).all()
+
+
+@app.get("/prestamos", response_model=list[PrestamoLeer])
+def listar_prestamos(
+    activos: bool | None = None,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    consulta = sesion.query(Prestamo).order_by(Prestamo.id)
+    if activos is True:
+        consulta = consulta.filter(Prestamo.fecha_devolucion.is_(None))
+    elif activos is False:
+        consulta = consulta.filter(Prestamo.fecha_devolucion.is_not(None))
+    return consulta.all()
+
+
+@app.post("/prestamos", response_model=PrestamoLeer, status_code=201)
+def prestar_libro(
+    datos: PrestamoCrear,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    try:
+        return Circulacion(sesion).prestar(**datos.model_dump())
+    except (UsuarioNoEncontradoError, LibroNoEncontradoError) as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except LibroPrestadoError as error:
+        raise HTTPException(status_code=409, detail=str(error))
+
+
+@app.patch("/prestamos/{prestamo_id}/devolucion", response_model=PrestamoLeer)
+def registrar_devolucion(
+    prestamo_id: int,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    try:
+        return Circulacion(sesion).devolver(prestamo_id)
+    except PrestamoNoEncontradoError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+    except PrestamoYaDevueltoError as error:
+        raise HTTPException(status_code=409, detail=str(error))
 
 
 # Va al final a propósito: FastAPI revisa las rutas en el orden en que se declaran, y este

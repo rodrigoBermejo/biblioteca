@@ -26,13 +26,26 @@ Desde la carpeta del proyecto (`biblioteca/`):
    .venv\Scripts\activate        # Windows
    source .venv/bin/activate     # macOS y Linux
    ```
+   Si PowerShell responde `running scripts is disabled on this system` (o "la ejecución de scripts
+   está deshabilitada"), permite los scripts locales una sola vez y vuelve a activarlo:
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
 3. **Instala las dependencias.**
    ```bash
    python -m pip install -r backend/requirements.txt
    ```
-4. **Configura `backend/.env`.** Copia `backend/.env.example` como `backend/.env` y pon el usuario y
-   la contraseña de tu PostgreSQL. Si te saltas este paso, `iniciar.py` copia la plantilla por ti la
-   primera vez, le genera una `CLAVE_SECRETA` aleatoria y te avisa para que revises el archivo.
+4. **Configura `backend/.env`.** Copia `backend/.env.example` como `backend/.env` y cambia tres cosas:
+   - el usuario y la contraseña de tu PostgreSQL en `URL_BASE_DE_DATOS` y `URL_BASE_DE_PRUEBAS`;
+   - `CONTRASENA_BIBLIOTECARIA`, la contraseña con la que vas a iniciar sesión;
+   - `CLAVE_SECRETA`: la plantilla trae `cambia-esto` y el programa no arranca con una clave de menos
+     de 32 caracteres. Genera una y pégala:
+     ```bash
+     python -c "import secrets; print(secrets.token_urlsafe(48))"
+     ```
+
+   Si te saltas este paso, `iniciar.py` copia la plantilla por ti la primera vez, le genera la
+   `CLAVE_SECRETA` y te avisa para que revises el resto del archivo.
 
 ## Cómo correrlo
 
@@ -71,8 +84,9 @@ Con el entorno virtual activado, desde la raíz del proyecto:
 python -m pytest backend
 ```
 
-Las pruebas usan **su propia base** (`URL_BASE_DE_PRUEBAS`), nunca la de desarrollo. Antes de la
-primera prueba, `backend/tests/conftest.py` la crea si no existe, le aplica las migraciones y la
+Las pruebas leen el mismo `backend/.env` del paso 4: sin él no corre ninguna y pytest te dice qué
+variables faltan. Usan **su propia base** (`URL_BASE_DE_PRUEBAS`), nunca la de desarrollo. Antes de
+la primera prueba, `backend/tests/conftest.py` la crea si no existe, le aplica las migraciones y la
 siembra: no tienes que preparar nada. Puedes correrlas aunque la API esté arriba.
 
 ## Variables del `.env`
@@ -109,18 +123,23 @@ biblioteca/
 ├── iniciar.py           prepara la base y levanta la API
 ├── README.md · CLAUDE.md · LICENSE · .gitignore
 ├── docs/
-│   └── arquitectura.md  cómo se conectan los módulos y qué hace cada ruta
+│   ├── arquitectura.md  cómo se conectan los módulos
+│   ├── contrato-api.md  cada ruta, con ejemplos y mensajes de error exactos
+│   ├── BACKLOG.md       pendientes de la entrega final, con su evidencia
+│   └── PLAN.md          los pasos para resolverlos
 └── backend/
     ├── app/             el código de la API
     │   ├── api.py           rutas de FastAPI
     │   ├── basedatos.py     motor, sesiones, y crear o borrar una base
     │   ├── catalogo.py      lógica de dominio de los libros
+    │   ├── circulacion.py   préstamos y devoluciones
     │   ├── config.py        lee el .env con pydantic-settings
     │   ├── esquemas.py      modelos de Pydantic (entrada y salida)
     │   ├── excepciones.py   errores de dominio
     │   ├── ia.py            el recomendador: le pide a Gemini hasta 3 libros del catálogo
     │   ├── modelos.py       tablas de la base
-    │   └── seguridad.py     contraseñas con bcrypt y tokens JWT
+    │   ├── seguridad.py     contraseñas con bcrypt y tokens JWT
+    │   └── web/             el front: index.html, estilos.css y app.js
     ├── alembic/ · alembic.ini   migraciones del esquema
     ├── preparacion.py   crea, migra y siembra una base (lo usan iniciar.py y las pruebas)
     ├── semilla.py       los datos de demo
@@ -137,12 +156,24 @@ biblioteca/
 | `POST` | `/login` | No (es la que lo entrega) |
 | `GET` | `/autores` | No |
 | `GET` | `/editoriales` | No |
+| `GET` | `/categorias` | No |
 | `GET` | `/libros?skip=0&limit=10&autor_id=` | No |
 | `GET` | `/libros/{id}` | No |
 | `POST` | `/libros` | Sí |
 | `PUT` | `/libros/{id}` | Sí |
 | `DELETE` | `/libros/{id}` | Sí |
+| `GET` | `/resenas?libro_id=` | No |
+| `GET` | `/usuarios` | Sí (datos personales) |
+| `GET` | `/prestamos?activos=` | Sí (datos personales) |
+| `POST` | `/prestamos` | Sí |
+| `PATCH` | `/prestamos/{id}/devolucion` | Sí |
+| `GET` | `/bibliotecarios/yo` | Sí |
 | `POST` | `/recomendaciones` | Sí |
+
+El modelo tiene ocho entidades: `Autor`, `Editorial`, `Categoria`, `Libro`, `Usuario`, `Prestamo`,
+`Resena` y `Bibliotecario`. Un préstamo sigue abierto mientras su `fecha_devolucion` sea nula; un libro
+prestado no se vuelve a prestar hasta que se registra su devolución. Hay una sola bibliotecaria: la
+siembra el `.env` y no hay ruta para crear otra.
 
 En `/` está el front: abre <http://127.0.0.1:8000/> para ver el catálogo y entrar al panel con el
 correo y la contraseña de la bibliotecaria del `.env`. Es HTML, CSS y JavaScript sin build, en

@@ -79,23 +79,32 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
 - `basedatos.py` — motor, `Sesion` (sessionmaker), `Base` declarativa y `obtener_sesion()`, el
   generador que FastAPI inyecta con `Depends` (una sesión por request). `crear_base_si_no_existe(url)`
   y `borrar_base(url)` (DROP ... WITH (FORCE); se niega con postgres/template0/template1).
-- `modelos.py` — `Autor`, `Editorial`, `Libro`, `Usuario`, `Prestamo`, `Bibliotecario`.
-  `Usuario.libros` / `Libro.usuarios` son N:M **viewonly** a través de `prestamos`: un préstamo se
-  crea instanciando `Prestamo`, nunca agregando a esas listas.
+- `modelos.py` — `Autor`, `Editorial`, `Categoria`, `Libro`, `Usuario`, `Prestamo`, `Resena`,
+  `Bibliotecario`. `Libro.categoria_id` es obligatorio. `Usuario.libros` / `Libro.usuarios` son N:M
+  **viewonly** a través de `prestamos`: un préstamo se crea instanciando `Prestamo`, nunca agregando a
+  esas listas. `Prestamo.fecha_devolucion` es `None` mientras el libro siga prestado y solo la llena
+  `Prestamo.devolver()`. `Resena.calificacion` va de 1 a 5 por `CheckConstraint` y `resenas.libro_id`
+  tiene `ON DELETE CASCADE` (las reseñas se borran con su libro).
 - `catalogo.py` — clase `Catalogo(sesion)` con la lógica de dominio de libros; lanza
   `LibroNoEncontradoError` (`excepciones.py`) en vez de devolver `None`.
+- `circulacion.py` — clase `Circulacion(sesion)`, mismo patrón: `prestar()` (usuario y libro existen,
+  libro sin préstamo abierto) y `devolver()`. Lanza `UsuarioNoEncontradoError`, `LibroPrestadoError`,
+  `PrestamoNoEncontradoError`; `PrestamoYaDevueltoError` sale de `Prestamo.devolver()`.
 - `esquemas.py` — modelos Pydantic de entrada/salida. `LibroActualizar` hereda de `LibroCrear`, así
   que `PUT /libros/{id}` es un reemplazo completo.
 - `seguridad.py` — bcrypt para contraseñas, JWT HS256 que dura `MINUTOS_VIGENCIA`, `OAuth2PasswordBearer(tokenUrl="login")`
   y `bibliotecario_actual`, el "gafete": la dependencia que valida el token. Token inválido, vencido,
   sin `sub` o de un correo que no existe → 401.
-- `api.py` — rutas. `GET /salud`, `GET /autores`, `GET /editoriales`, `GET /libros` y
-  `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden el gafete. `/` sirve el front
+- `api.py` — rutas. `GET /salud`, `/autores`, `/editoriales`, `/categorias`, `/libros`,
+  `/libros/{id}` y `/resenas` son públicas; toda escritura (`POST`, `PUT`, `PATCH`, `DELETE`) y los GET
+  con datos personales (`/usuarios`, `/prestamos`, `/bibliotecarios/yo`) piden el gafete. `/` sirve el front
   (`app/web/`: `index.html`, `estilos.css`, `app.js`) con `StaticFiles`, montado al final de
   `api.py`: una ruta nueva se declara antes de ese `app.mount`, o el montaje se la come. El contrato completo, con mensajes de error exactos, está en `docs/contrato-api.md`: si
   cambias una ruta o un mensaje, actualízalo. `POST /recomendaciones` también pide el gafete. `GET /libros` va en tandas: `skip >= 0`, `limit` de 1 a 100 (10 por omisión), ordenado
   por id y con el filtro `autor_id` aplicado antes del recorte. Traduce excepciones de dominio a
-  HTTP: 404 (libro no existe), 400 (autor o editorial inexistente), 409 (borrar un libro con préstamos).
+  HTTP: 404 (libro o préstamo no existe), 400 (autor, editorial o categoría inexistente; al prestar,
+  usuario o libro inexistente), 409 (borrar un libro con préstamos, prestar uno prestado, devolver dos
+  veces).
 
 - `ia.py` — `recomendar(gusto, libros)`: el recomendador del mostrador con Gemini (`google-genai`,
   `GEMINI_API_KEY` y `MODELO_GEMINI` del `.env`, opcionales). Salida estructurada con el esquema
@@ -104,9 +113,12 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
   que no existen. Las pruebas lo cambian con `dependency_overrides`; `conftest.py` hace fallar a
   cualquier prueba que intente crear un `genai.Client` real.
 
-`backend/semilla.py` — `sembrar(sesion)`: el catálogo solo si no hay libros, y a Ximena Ruvalcaba
-(`CORREO_BIBLIOTECARIA`, turno matutino) solo si su correo no existe. Si ya existe pero su hash no
-coincide con `CONTRASENA_BIBLIOTECARIA`, lo actualiza: el `.env` manda. Se puede correr las veces que
+`backend/semilla.py` — `sembrar(sesion)`: las categorías que falten (por nombre), el catálogo solo si
+no hay libros (el préstamo de Beto ya devuelto: un libro no está prestado dos veces), dos reseñas solo
+si no hay ninguna, y a Ximena Ruvalcaba (`CORREO_BIBLIOTECARIA`, turno matutino). **Una sola
+bibliotecaria:** no hay ruta para crearla; si el correo del `.env` cambia, se actualiza la que existe en
+vez de crear otra, y si su hash no coincide con `CONTRASENA_BIBLIOTECARIA`, lo actualiza: el `.env`
+manda. `test_la_base_sembrada_tiene_exactamente_una_bibliotecaria` protege la regla. Se puede correr las veces que
 sea. `backend/preparacion.py` — `preparar_base(url)` = crear + `alembic upgrade head` + sembrar;
 lo usan `iniciar.py` y `conftest.py`.
 
@@ -123,7 +135,9 @@ y avisa; `--desde-cero` pide escribir el nombre de la base y la borra; luego `pr
   `app/modelos.py` o importarse ahí.
 - **Antes de autogenerar, la base debe estar en `head`.** Una vez se autogeneró contra una base
   atrasada y salió una migración que recreaba las 5 tablas de `e2112d6bbbf7`, lo que rompía
-  `upgrade head` en una base nueva; se borró y la cadena quedó `e2112d6bbbf7 -> 31404f4d27b2`.
+  `upgrade head` en una base nueva; se borró. La cadena hoy: `e2112d6bbbf7 -> 31404f4d27b2 ->
+  c718d6e62134 (categorias) -> a05da696f13d (libro con categoría, migración de datos a mano) ->
+  fe9366a0ae2c (fecha_devolucion) -> c938ff71806f (resenas)`.
   Revisa cada migración generada; el chequeo rápido es que en `alembic upgrade head --sql` cada
   `CREATE TABLE` aparezca una sola vez.
 - **Longitudes:** el `max_length` de los esquemas Pydantic debe coincidir con el `String(n)` de la

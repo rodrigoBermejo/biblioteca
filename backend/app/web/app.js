@@ -17,16 +17,17 @@ const ETIQUETAS = {
   nombre: "Nombre del libro",
   autor_id: "Autor",
   editorial_id: "Editorial",
+  categoria_id: "Categoría",
   libro_id: "Id del libro",
   skip: "Inicio",
   limit: "Límite",
   gusto: "Lo que busca el lector",
 };
-const CAMPOS_DEL_LIBRO = ["nombre", "autor_id", "editorial_id"];
+const CAMPOS_DEL_LIBRO = ["nombre", "autor_id", "editorial_id", "categoria_id"];
 
 // ---------- Estado de la página ----------
 
-const auxiliares = { autores: null, editoriales: null };  // null = todavía no se cargan
+const auxiliares = { autores: null, editoriales: null, categorias: null };  // null = todavía no se cargan
 const listas = {
   catalogo: { autor_id: "", pagina: 1, libros: [], peticion: 0 },
   panel: { autor_id: "", pagina: 1, libros: [], peticion: 0 },
@@ -138,12 +139,12 @@ function ordenar_por_nombre(lista) {
   return lista.slice().sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 }
 
-// Carga /autores y /editoriales si todavía no están (o siempre, si forzar es true).
+// Carga /autores, /editoriales y /categorias si todavía no están (o siempre, si forzar es true).
 // Devuelve el error de cada una, o null si se cargó bien.
 async function cargar_auxiliares(forzar = false) {
-  const errores = { autores: null, editoriales: null };
+  const errores = { autores: null, editoriales: null, categorias: null };
   const pendientes = [];
-  for (const nombre of ["autores", "editoriales"]) {
+  for (const nombre of ["autores", "editoriales", "categorias"]) {
     if (auxiliares[nombre] && !forzar) continue;
     pendientes.push(
       pedir("/" + nombre).then((respuesta) => {
@@ -170,6 +171,10 @@ function nombre_del_autor(id) {
 
 function nombre_de_la_editorial(id) {
   return nombre_de(auxiliares.editoriales, id, "Editorial no disponible");
+}
+
+function nombre_de_la_categoria(id) {
+  return nombre_de(auxiliares.categorias, id, "Categoría no disponible");
 }
 
 // Vuelve a llenar un <select> conservando su primera opción ("Todos los autores"...).
@@ -394,6 +399,7 @@ async function abrir_detalle(id) {
     $("#detalle-nombre").textContent = libro.nombre;
     $("#detalle-autor").textContent = nombre_del_autor(libro.autor_id);
     $("#detalle-editorial").textContent = nombre_de_la_editorial(libro.editorial_id);
+    $("#detalle-categoria").textContent = nombre_de_la_categoria(libro.categoria_id);
     document.title = libro.nombre + " · Biblioteca Inadaptados";
     poner_estado_detalle("ok");
     enfocar($("#detalle-nombre"));
@@ -568,20 +574,22 @@ async function abrir_formulario(libro, valores) {
   $("#panel-formulario-vista").hidden = false;
   $("#formulario-titulo").textContent = libro ? "Editar libro" : "Dar de alta un libro";
 
-  const inicial = valores || libro || { nombre: "", autor_id: "", editorial_id: "" };
+  const inicial = valores || libro || { nombre: "", autor_id: "", editorial_id: "", categoria_id: "" };
   $("#campo-nombre").value = inicial.nombre;
   enfocar($("#formulario-titulo"));
 
   const errores = await cargar_auxiliares();
   llenar_select($("#campo-autor_id"), auxiliares.autores);
   llenar_select($("#campo-editorial_id"), auxiliares.editoriales);
+  llenar_select($("#campo-categoria_id"), auxiliares.categorias);
   elegir($("#campo-autor_id"), inicial.autor_id ?? "");
   elegir($("#campo-editorial_id"), inicial.editorial_id ?? "");
+  elegir($("#campo-categoria_id"), inicial.categoria_id ?? "");
 
-  if (errores.autores || errores.editoriales) {
+  if (errores.autores || errores.editoriales || errores.categorias) {
     mostrar_alerta(
-      "No pudimos cargar las listas de autores y editoriales.",
-      errores.autores || errores.editoriales
+      "No pudimos cargar las listas de autores, editoriales y categorías.",
+      errores.autores || errores.editoriales || errores.categorias
     );
   }
 }
@@ -599,6 +607,7 @@ async function guardar_libro(evento) {
     nombre: $("#campo-nombre").value,
     autor_id: numero_o_nulo($("#campo-autor_id").value),
     editorial_id: numero_o_nulo($("#campo-editorial_id").value),
+    categoria_id: numero_o_nulo($("#campo-categoria_id").value),
   };
 
   poner_guardando(true);
@@ -655,20 +664,24 @@ function mostrar_errores_422(detalle) {
   }
 }
 
-// 400: el autor o la editorial ya no existe. Recargamos las listas y marcamos el que falta.
+// 400: el autor, la editorial o la categoría ya no existe. Recargamos las listas y marcamos el que falta.
 async function mostrar_error_400(respuesta, libro) {
   mostrar_alerta(
     texto_de_error(respuesta),
-    "Actualizamos las listas. Vuelve a elegir autor y editorial y guarda otra vez."
+    "Actualizamos las listas. Vuelve a elegir autor, editorial y categoría y guarda otra vez."
   );
   await cargar_auxiliares(true);
   llenar_select($("#campo-autor_id"), auxiliares.autores);
   llenar_select($("#campo-editorial_id"), auxiliares.editoriales);
+  llenar_select($("#campo-categoria_id"), auxiliares.categorias);
   if (!nombre_de(auxiliares.autores, libro.autor_id, null)) {
     marcar_campo("autor_id", "Ese autor ya no existe. Elige otro.");
   }
   if (!nombre_de(auxiliares.editoriales, libro.editorial_id, null)) {
     marcar_campo("editorial_id", "Esa editorial ya no existe. Elige otra.");
+  }
+  if (!nombre_de(auxiliares.categorias, libro.categoria_id, null)) {
+    marcar_campo("categoria_id", "Esa categoría ya no existe. Elige otra.");
   }
 }
 
