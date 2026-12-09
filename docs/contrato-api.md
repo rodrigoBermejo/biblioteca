@@ -5,7 +5,8 @@ Sacado de `backend/app/` y de `/openapi.json`; los ejemplos y mensajes son respu
 (FastAPI 0.162.0, Pydantic 2.14.2).
 
 **Token:** `POST /login` recibe un formulario `application/x-www-form-urlencoded` (no JSON) con
-`username` (el correo) y `password`. El token dura 30 minutos y se manda como
+`username` (el correo) y `password`. El token dura `MINUTOS_VIGENCIA` minutos (30 en
+`backend/.env.example`) y se manda como
 `Authorization: Bearer <access_token>`. Solo `POST`, `PUT` y `DELETE` de libros lo piden.
 
 ## Endpoints
@@ -37,12 +38,15 @@ GET /libros?autor_id=1
   → [{"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1},
      {"id":2,"nombre":"El llano en llamas","autor_id":1,"editorial_id":1}]
 GET /libros/1         → {"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1}
-POST /libros          {"nombre":"Balún Canán","autor_id":1,"editorial_id":1}
-                      → 201 {"id":23,"nombre":"Balún Canán","autor_id":1,"editorial_id":1}
-PUT /libros/23        {"nombre":"Balún Canán (2a ed.)","autor_id":1,"editorial_id":1}
-                      → 200 {"id":23,"nombre":"Balún Canán (2a ed.)","autor_id":1,"editorial_id":1}
-DELETE /libros/23     → 204 (cuerpo vacío)
+POST /libros          {"nombre":"Andamos huyendo Lola","autor_id":2,"editorial_id":2}
+                      → 201 {"id":309,"nombre":"Andamos huyendo Lola","autor_id":2,"editorial_id":2}
+PUT /libros/309       {"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2}
+                      → 200 {"id":309,"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2}
+DELETE /libros/309    → 204 (cuerpo vacío)
+DELETE /libros/1      → 409 {"detail":"El libro 1 tiene 2 préstamos"}
 ```
+
+El `id` de un libro nuevo lo asigna la base: no lo mandes en el cuerpo ni supongas su valor.
 
 ## Errores
 
