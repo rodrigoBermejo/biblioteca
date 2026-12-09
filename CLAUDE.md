@@ -90,8 +90,9 @@ Cadena de dependencias en `backend/app/`, de abajo hacia arriba (detalle para hu
   y `bibliotecario_actual`, el "gafete": la dependencia que valida el token. Token inválido, vencido,
   sin `sub` o de un correo que no existe → 401.
 - `api.py` — rutas. `GET /salud`, `GET /autores`, `GET /editoriales`, `GET /libros` y
-  `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden el gafete. `/` queda libre para el
-  front. El contrato completo, con mensajes de error exactos, está en `docs/contrato-api.md`: si
+  `GET /libros/{id}` son públicas; `POST`, `PUT` y `DELETE` piden el gafete. `/` sirve el front
+  (`app/web/`: `index.html`, `estilos.css`, `app.js`) con `StaticFiles`, montado al final de
+  `api.py`: una ruta nueva se declara antes de ese `app.mount`, o el montaje se la come. El contrato completo, con mensajes de error exactos, está en `docs/contrato-api.md`: si
   cambias una ruta o un mensaje, actualízalo. `POST /recomendaciones` también pide el gafete. `GET /libros` va en tandas: `skip >= 0`, `limit` de 1 a 100 (10 por omisión), ordenado
   por id y con el filtro `autor_id` aplicado antes del recorte. Traduce excepciones de dominio a
   HTTP: 404 (libro no existe), 400 (autor o editorial inexistente), 409 (borrar un libro con préstamos).

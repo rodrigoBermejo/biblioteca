@@ -16,7 +16,7 @@ modelos.py            Autor, Editorial, Libro, Usuario, Prestamo, Bibliotecario
       ├── ia.py           recomendar(gusto, libros): le pide a Gemini hasta 3 libros
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
       │
-api.py                las rutas de FastAPI
+api.py                las rutas de FastAPI, y al final el front (web/) montado en /
 ```
 
 Fuera del paquete, en `backend/`, hay cosas que también lo usan:
@@ -66,7 +66,14 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
   `ErrorDelProveedorIA` con su código (503 sin key, 504 si tarda más de 20 s, 502 cualquier otro).
   La ruta lo recibe con `Depends(obtener_recomendador)`, así que las pruebas lo cambian por uno falso.
 - **`api.py`** — las rutas, y la traducción de errores de dominio a códigos HTTP. Cada ruta, con
-  ejemplos y mensajes de error exactos, está en [`contrato-api.md`](contrato-api.md).
+  ejemplos y mensajes de error exactos, está en [`contrato-api.md`](contrato-api.md). Al final
+  monta `app/web/` en `/` con `StaticFiles`; va al final porque FastAPI revisa las rutas en orden y
+  ese montaje atrapa todo lo que llegue hasta él.
+- **`web/`** — el front: `index.html`, `estilos.css` y `app.js`, sin build ni frameworks. Es una
+  sola página con cuatro vistas que se eligen por el hash de la URL (`#/`, `#/libros/5`, `#/login`,
+  `#/panel`). Llama a la API con rutas relativas y solo con lo que dice el contrato; guarda el token en
+  `sessionStorage` y, si una escritura responde 401, regresa al login con un aviso y guarda lo que se
+  estaba capturando.
 
 ## Códigos de respuesta
 

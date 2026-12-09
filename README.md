@@ -144,7 +144,9 @@ biblioteca/
 | `DELETE` | `/libros/{id}` | Sí |
 | `POST` | `/recomendaciones` | Sí |
 
-`/` responde 404 a propósito: queda libre para el front. Cada ruta con ejemplos y mensajes de error
+En `/` está el front: abre <http://127.0.0.1:8000/> para ver el catálogo y entrar al panel con el
+correo y la contraseña de la bibliotecaria del `.env`. Es HTML, CSS y JavaScript sin build, en
+`backend/app/web/`, y FastAPI lo sirve con `StaticFiles`. Cada ruta con ejemplos y mensajes de error
 exactos está en [docs/contrato-api.md](docs/contrato-api.md); cómo se conectan los módulos, en
 [docs/arquitectura.md](docs/arquitectura.md).
 
