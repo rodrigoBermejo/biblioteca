@@ -2,6 +2,7 @@ from pathlib import Path
 
 from app.basedatos import obtener_sesion
 from app.catalogo import Catalogo
+from app.circulacion import Circulacion
 from app.esquemas import (
     AutorLeer,
     CategoriaLeer,
@@ -10,12 +11,18 @@ from app.esquemas import (
     LibroCrear,
     LibroLeer,
     PedidoDeRecomendacion,
+    PrestamoCrear,
     PrestamoLeer,
     RecomendacionLeer,
     Token,
     UsuarioLeer,
 )
-from app.excepciones import ErrorDelProveedorIA, LibroNoEncontradoError
+from app.excepciones import (
+    ErrorDelProveedorIA,
+    LibroNoEncontradoError,
+    LibroPrestadoError,
+    UsuarioNoEncontradoError,
+)
 from app.ia import obtener_recomendador
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
@@ -208,6 +215,20 @@ def listar_prestamos(
     elif activos is False:
         consulta = consulta.filter(Prestamo.fecha_devolucion.is_not(None))
     return consulta.all()
+
+
+@app.post("/prestamos", response_model=PrestamoLeer, status_code=201)
+def prestar_libro(
+    datos: PrestamoCrear,
+    sesion: Session = Depends(obtener_sesion),
+    bibliotecario: Bibliotecario = Depends(bibliotecario_actual),
+):
+    try:
+        return Circulacion(sesion).prestar(**datos.model_dump())
+    except (UsuarioNoEncontradoError, LibroNoEncontradoError) as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except LibroPrestadoError as error:
+        raise HTTPException(status_code=409, detail=str(error))
 
 
 # Va al final a propósito: FastAPI revisa las rutas en el orden en que se declaran, y este

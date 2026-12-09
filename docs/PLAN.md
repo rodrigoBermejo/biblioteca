@@ -122,9 +122,10 @@ nula.
    no tiene un préstamo sin `fecha_devolucion`.
 3. `PrestamoCrear` (`usuario_id`, `libro_id`, `fecha_entrega` posterior a hoy → si no, 422).
 4. `POST /prestamos` con token: 201; usuario o libro inexistente → 400; libro prestado → 409.
-5. Pruebas: crear → 201; sin token → 401; usuario inexistente → 400; libro ya prestado → 409.
+5. Pruebas: crear → 201; sin token → 401; usuario o libro inexistente → 400 (2 pruebas); libro ya
+   prestado → 409; `fecha_entrega` hoy o ayer → 422 (2 casos).
 
-- **Comprobación:** `& $py -m pytest backend` → `46 passed`. Con la API arriba y un token:
+- **Comprobación:** `& $py -m pytest backend` → `49 passed`. Con la API arriba y un token:
   `curl.exe -X POST http://127.0.0.1:8000/prestamos -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" -d '{\"usuario_id\":2,\"libro_id\":2,\"fecha_entrega\":\"2026-12-31\"}'`
   → 201.
 - **Commit:** `feat: POST /prestamos con la clase Circulacion`
@@ -141,7 +142,7 @@ nula.
 4. Pruebas: devolver → 200 con la fecha de hoy; devolver dos veces → 409; préstamo inexistente → 404;
    tras devolverlo, el mismo libro se puede volver a prestar → 201.
 
-- **Comprobación:** `& $py -m pytest backend` → `50 passed`.
+- **Comprobación:** `& $py -m pytest backend` → `54 passed`.
 - **Commit:** `feat: registrar la devolución de un préstamo`
 
 ## Paso 7 · Reseñas
@@ -159,7 +160,7 @@ nula.
 4. Semilla: dos reseñas, solo si no hay ninguna.
 5. Pruebas: filtro por `libro_id`; la base rechaza una calificación de 6 (`IntegrityError`).
 
-- **Comprobación:** `& $py -m pytest backend` → `52 passed`.
+- **Comprobación:** `& $py -m pytest backend` → `56 passed`.
 - **Commit:** `feat: entidad Resena con GET /resenas`
 
 ## Paso 8 · El bibliotecario
@@ -173,7 +174,7 @@ nula.
 3. Pruebas: con token → 200 y la respuesta no trae `contrasena_hash`; la base de pruebas, recién
    sembrada y sin el fixture `datos`, tiene exactamente 1 bibliotecario.
 
-- **Comprobación:** `& $py -m pytest backend` → `54 passed`.
+- **Comprobación:** `& $py -m pytest backend` → `59 passed`.
 - **Commit:** `feat: GET /bibliotecarios/yo y prueba del bibliotecario único`
 
 ## Paso 9 · Documentación y cierre
@@ -188,6 +189,6 @@ nula.
 4. BACKLOG: marcar lo resuelto.
 5. Recorrer la lista de la entrega desde un clon limpio (bases `biblioteca_readme*`).
 
-- **Comprobación:** `& $py -m pytest backend` → `54 passed`; `alembic heads` → una sola cabeza;
+- **Comprobación:** `& $py -m pytest backend` → `59 passed`; `alembic heads` → una sola cabeza;
   `alembic check` → `No new upgrade operations detected.`
 - **Commit:** `docs: README, contrato y arquitectura de la entrega final`

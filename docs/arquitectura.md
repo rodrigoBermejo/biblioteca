@@ -8,10 +8,12 @@ config.py             lee .env
       │
 basedatos.py          motor, Sesion, Base, obtener_sesion()
       │
-modelos.py            Autor, Editorial, Libro, Usuario, Prestamo, Bibliotecario
+modelos.py            Autor, Editorial, Categoria, Libro, Usuario, Prestamo, Bibliotecario
       │
       ├── catalogo.py     Catalogo(sesion): lógica de los libros   (usa excepciones.py)
+      ├── circulacion.py  Circulacion(sesion): prestar libros       (usa excepciones.py)
       ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer,
+      │                   CategoriaLeer, UsuarioLeer, PrestamoCrear, PrestamoLeer,
       │                   PedidoDeRecomendacion, RecomendacionLeer, Token
       ├── ia.py           recomendar(gusto, libros): le pide a Gemini hasta 3 libros
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
@@ -56,6 +58,10 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
   `Prestamo`.
 - **`catalogo.py`** — la clase `Catalogo` agrega, lista, busca y cuenta libros. Si un libro no existe lanza
   `LibroNoEncontradoError` en vez de devolver `None`.
+- **`circulacion.py`** — la clase `Circulacion`, el mostrador de préstamos, con el mismo patrón que
+  `Catalogo`. `prestar()` revisa que el usuario y el libro existan y que el libro no tenga un préstamo
+  sin devolver (`fecha_devolucion` nula); si algo falla lanza `UsuarioNoEncontradoError`,
+  `LibroNoEncontradoError` o `LibroPrestadoError`, y la API las traduce a 400 y 409.
 - **`esquemas.py`** — lo que la API acepta y devuelve. `LibroActualizar` hereda de `LibroCrear`, por
   eso `PUT` reemplaza el libro completo.
 - **`seguridad.py`** — guarda contraseñas con bcrypt, firma tokens JWT que duran `MINUTOS_VIGENCIA` y define
@@ -80,11 +86,11 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
 | Código | Cuándo |
 |---|---|
 | 200 / 201 / 204 | Todo bien (201 al crear, 204 al borrar) |
-| 400 | El autor o la editorial que mandaste no existen |
+| 400 | El autor, la editorial o la categoría que mandaste no existen; o, al prestar, el usuario o el libro |
 | 401 | Falta el token, es inválido, venció, no dice de quién es, o el correo ya no existe |
 | 404 | El libro no existe, o el catálogo está vacío al pedir una recomendación |
-| 409 | Quisiste borrar un libro que tiene préstamos |
-| 422 | Los datos no pasan la validación (nombre vacío, más de 200 caracteres, `skip` negativo…) |
+| 409 | Quisiste borrar un libro que tiene préstamos, o prestar uno que no se ha devuelto |
+| 422 | Los datos no pasan la validación (nombre vacío, más de 200 caracteres, `skip` negativo, fecha de entrega que no es posterior a hoy…) |
 | 502 / 503 / 504 | Gemini falló, falta `GEMINI_API_KEY`, o Gemini tardó más de 20 segundos |
 
 `GET /libros` entrega los libros en tandas: `skip` (desde 0) dice cuántos saltarse y `limit` (de 1 a

@@ -44,6 +44,19 @@ class PrestamoLeer(BaseModel):
     fecha_devolucion: date | None
 
 
+class PrestamoCrear(BaseModel):
+    usuario_id: int = Field(ge=1)
+    libro_id: int = Field(ge=1)
+    fecha_entrega: date
+
+    @field_validator("fecha_entrega")
+    @classmethod
+    def despues_de_hoy(cls, valor: date) -> date:
+        if valor <= date.today():
+            raise ValueError("La fecha de entrega tiene que ser posterior a hoy")
+        return valor
+
+
 class LibroLeer(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

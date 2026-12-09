@@ -2,6 +2,14 @@ class LibroNoEncontradoError(Exception):
     pass
 
 
+class UsuarioNoEncontradoError(Exception):
+    pass
+
+
+class LibroPrestadoError(Exception):
+    """El libro tiene un préstamo sin devolver: no se puede prestar otra vez."""
+
+
 class ErrorDelProveedorIA(Exception):
     """Algo salió mal al pedirle la recomendación a Gemini.
 

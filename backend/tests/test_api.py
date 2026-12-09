@@ -370,6 +370,106 @@ def test_listar_prestamos_activos_no_trae_los_devueltos(
     assert {activo.id, devuelto.id} <= ids({})
 
 
+# --- Prestar un libro: POST /prestamos ----------------------------------------------------------
+
+
+@pytest.fixture
+def lectora_y_libro(sesion, datos):
+    """Una usuaria nueva y uno de los libros del fixture, que nadie tiene prestado."""
+    lectora = Usuario(nombre="Lectora de pruebas", edad=30, direccion="Calle de pruebas 1")
+    sesion.add(lectora)
+    sesion.flush()
+    libro_id = sesion.query(Libro.id).filter_by(autor_id=datos["autor_id"]).first()[0]
+    return lectora.id, libro_id
+
+
+def pedido_de_prestamo(usuario_id, libro_id, dias=14):
+    entrega = date.today() + timedelta(days=dias)
+    return {"usuario_id": usuario_id, "libro_id": libro_id, "fecha_entrega": entrega.isoformat()}
+
+
+def test_prestar_un_libro_con_token_responde_201_y_queda_sin_devolver(
+    cliente, lectora_y_libro, encabezados_con_token
+):
+    usuario_id, libro_id = lectora_y_libro
+
+    respuesta = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(usuario_id, libro_id), headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 201
+    prestamo = respuesta.json()
+    assert prestamo["usuario_id"] == usuario_id
+    assert prestamo["libro_id"] == libro_id
+    assert prestamo["fecha_inicio"] == date.today().isoformat()
+    assert prestamo["fecha_devolucion"] is None
+
+
+def test_prestar_sin_token_responde_401(cliente, lectora_y_libro):
+    respuesta = cliente.post("/prestamos", json=pedido_de_prestamo(*lectora_y_libro))
+
+    assert respuesta.status_code == 401
+
+
+def test_prestar_a_un_usuario_que_no_existe_responde_400_con_su_mensaje(
+    cliente, lectora_y_libro, encabezados_con_token
+):
+    _, libro_id = lectora_y_libro
+
+    respuesta = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(999999, libro_id), headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 400
+    assert respuesta.json() == {"detail": "No existe un usuario con ese id: 999999"}
+
+
+def test_prestar_un_libro_que_no_existe_responde_400_con_su_mensaje(
+    cliente, lectora_y_libro, encabezados_con_token
+):
+    usuario_id, _ = lectora_y_libro
+
+    respuesta = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(usuario_id, 999999), headers=encabezados_con_token
+    )
+
+    assert respuesta.status_code == 400
+    assert respuesta.json() == {"detail": "No existe un libro con ese id: 999999"}
+
+
+def test_prestar_un_libro_que_ya_esta_prestado_responde_409(
+    cliente, lectora_y_libro, encabezados_con_token
+):
+    usuario_id, libro_id = lectora_y_libro
+    primera = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(usuario_id, libro_id), headers=encabezados_con_token
+    )
+    assert primera.status_code == 201
+
+    segunda = cliente.post(
+        "/prestamos", json=pedido_de_prestamo(usuario_id, libro_id), headers=encabezados_con_token
+    )
+
+    assert segunda.status_code == 409
+    assert segunda.json() == {"detail": f"El libro {libro_id} está prestado y no se ha devuelto"}
+
+
+@pytest.mark.parametrize("dias", [0, -1])
+def test_prestar_con_fecha_de_entrega_hoy_o_antes_responde_422(
+    cliente, lectora_y_libro, encabezados_con_token, dias
+):
+    respuesta = cliente.post(
+        "/prestamos",
+        json=pedido_de_prestamo(*lectora_y_libro, dias=dias),
+        headers=encabezados_con_token,
+    )
+
+    assert respuesta.status_code == 422
+    error = respuesta.json()["detail"][0]
+    assert error["loc"] == ["body", "fecha_entrega"]
+    assert error["msg"] == "Value error, La fecha de entrega tiene que ser posterior a hoy"
+
+
 # --- Recomendador del mostrador ---------------------------------------------------------------
 # Ninguna de estas pruebas habla con Gemini: cambian el recomendador por uno falso con
 # dependency_overrides, igual que se cambia la sesión. conftest.py además impide crear un

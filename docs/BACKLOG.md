@@ -136,7 +136,7 @@ corregido, seguido al pie de la letra: `opentelemetry-api` 1.45.3, `python -m py
   4. `devolver()`: el préstamo existe (si no, 404) y no se devolvió antes (si no, 409).
   5. `PATCH /prestamos/{id}/devolucion` con token.
   6. Pruebas de cada código de respuesta y de que un libro devuelto se vuelve a prestar.
-- **Criterio de aceptación:** `pytest backend` → `50 passed`; con token, `POST /prestamos` → 201 y
+- **Criterio de aceptación:** `pytest backend` → `54 passed`; con token, `POST /prestamos` → 201 y
   `PATCH /prestamos/{id}/devolucion` → 200 con `fecha_devolucion` de hoy; repetir el PATCH → 409.
 - **Depende de:** H3.
 
@@ -151,7 +151,7 @@ corregido, seguido al pie de la letra: `opentelemetry-api` 1.45.3, `python -m py
   3. `ResenaLeer` y `GET /resenas?libro_id=`.
   4. Semilla con dos reseñas si no hay ninguna.
   5. Pruebas: filtro por libro; la base rechaza una calificación de 6.
-- **Criterio de aceptación:** `pytest backend` → `52 passed`; `curl.exe
+- **Criterio de aceptación:** `pytest backend` → `56 passed`; `curl.exe
   "http://127.0.0.1:8000/resenas?libro_id=1"` → solo reseñas de ese libro.
 - **Depende de:** nada (se hace después de H6 para no mezclar migraciones).
 
