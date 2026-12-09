@@ -103,9 +103,19 @@ def sembrar_resenas(sesion):
 
 
 def sembrar_bibliotecaria(sesion):
+    """La biblioteca tiene una sola bibliotecaria, y el .env manda sobre su correo y su contraseña."""
     correo = configuracion.correo_bibliotecaria
     contrasena = configuracion.contrasena_bibliotecaria
     bibliotecaria = sesion.query(Bibliotecario).filter_by(correo=correo).first()
+
+    if bibliotecaria is None:
+        # Si ya hay una con otro correo, es la misma persona y cambió el .env: se actualiza su
+        # correo en vez de sembrar una segunda bibliotecaria.
+        bibliotecaria = sesion.query(Bibliotecario).order_by(Bibliotecario.id).first()
+        if bibliotecaria is not None:
+            print(f"El correo de la bibliotecaria cambió en el .env; ahora es {correo}.")
+            bibliotecaria.correo = correo
+            sesion.commit()
 
     if bibliotecaria is not None:
         # El .env manda: si alguien cambió ahí la contraseña, la base se pone al día. Si no,

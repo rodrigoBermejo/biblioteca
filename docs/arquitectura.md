@@ -14,6 +14,7 @@ modelos.py            Autor, Editorial, Categoria, Libro, Usuario, Prestamo, Res
       ├── circulacion.py  Circulacion(sesion): prestar y devolver   (usa excepciones.py)
       ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer,
       │                   CategoriaLeer, UsuarioLeer, PrestamoCrear, PrestamoLeer, ResenaLeer,
+      │                   BibliotecarioLeer,
       │                   PedidoDeRecomendacion, RecomendacionLeer, Token
       ├── ia.py           recomendar(gusto, libros): le pide a Gemini hasta 3 libros
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
@@ -23,8 +24,10 @@ api.py                las rutas de FastAPI, y al final el front (web/) montado e
 
 Fuera del paquete, en `backend/`, hay cosas que también lo usan:
 
-- `semilla.py` — los datos de demo. `sembrar(sesion)` siembra el catálogo solo si no hay libros, y a
-  la bibliotecaria del `.env` solo si no existe.
+- `semilla.py` — los datos de demo. `sembrar(sesion)` siembra las categorías que falten, el catálogo
+  (con usuarios y préstamos) solo si no hay libros, dos reseñas solo si no hay ninguna, y a la
+  bibliotecaria del `.env`. Hay una sola bibliotecaria: si el correo del `.env` cambia, se actualiza la
+  que ya existe en vez de crear otra; si cambia la contraseña, se actualiza su hash.
 - `preparacion.py` — `preparar_base(url)`: crea la base si falta, le aplica las migraciones y la
   siembra. Lo usan `iniciar.py` (con la base de desarrollo) y `tests/conftest.py` (con la de pruebas).
 - `alembic/env.py` — las migraciones, que necesitan ver `app.modelos`.

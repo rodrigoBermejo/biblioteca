@@ -262,6 +262,43 @@ def test_si_la_contrasena_cambio_en_el_env_la_siembra_la_actualiza(sesion, clien
     assert respuesta.status_code == 200
 
 
+# --- La bibliotecaria: una sola, y nunca con su hash en una respuesta ---------------------------
+
+
+def test_la_base_sembrada_tiene_exactamente_una_bibliotecaria(sesion):
+    # Sin el fixture `datos`, que agrega una segunda solo dentro de su transacción.
+    assert sesion.query(Bibliotecario).count() == 1
+
+
+def test_si_el_correo_cambio_en_el_env_la_siembra_no_crea_otra_bibliotecaria(
+    sesion, monkeypatch
+):
+    nuevo_correo = "ximena.nueva@inadaptados.mx"
+    monkeypatch.setattr(configuracion, "correo_bibliotecaria", nuevo_correo)
+
+    sembrar_bibliotecaria(sesion)
+
+    bibliotecarias = sesion.query(Bibliotecario).all()
+    assert [bibliotecaria.correo for bibliotecaria in bibliotecarias] == [nuevo_correo]
+
+
+def test_ver_a_la_bibliotecaria_actual_sin_token_responde_401(cliente):
+    respuesta = cliente.get("/bibliotecarios/yo")
+
+    assert respuesta.status_code == 401
+
+
+def test_ver_a_la_bibliotecaria_actual_responde_200_sin_el_hash(cliente, encabezados_con_token):
+    respuesta = cliente.get("/bibliotecarios/yo", headers=encabezados_con_token)
+
+    assert respuesta.status_code == 200
+    bibliotecaria = respuesta.json()
+    assert "contrasena_hash" not in bibliotecaria
+    assert bibliotecaria["correo"] == CORREO_DE_PRUEBA
+    assert bibliotecaria["nombre"] == "Bibliotecaria de pruebas"
+    assert bibliotecaria["turno"] == "matutino"
+
+
 def test_listar_autores_sin_token_responde_200_ordenados_por_id(cliente, sesion, datos):
     # Postgres guarda al final de la tabla la fila que se actualiza. Al renombrar a la
     # primera autora después de crear la segunda, sin ORDER BY saldrían desordenadas.

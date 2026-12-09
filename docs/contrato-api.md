@@ -8,7 +8,12 @@ Sacado de `backend/app/` y de `/openapi.json`; los ejemplos y mensajes son respu
 `username` (el correo) y `password`. El token dura `MINUTOS_VIGENCIA` minutos (30 en
 `backend/.env.example`) y se manda como
 `Authorization: Bearer <access_token>`. Lo piden `POST`, `PUT` y `DELETE` de libros,
-`POST /recomendaciones`, `POST /prestamos`, `PATCH /prestamos/{prestamo_id}/devolucion`, y `GET /usuarios` y `GET /prestamos`, que traen datos personales.
+`POST /recomendaciones`, `POST /prestamos`, `PATCH /prestamos/{prestamo_id}/devolucion`, y los GET que
+traen datos personales: `/usuarios`, `/prestamos` y `/bibliotecarios/yo`.
+
+**Una sola bibliotecaria.** No hay ruta para crear bibliotecarios: la semilla crea a la del `.env` y,
+si el correo del `.env` cambia, actualiza a esa misma en vez de crear otra. `GET /bibliotecarios/yo`
+devuelve a quien inició sesión, sin `contrasena_hash`.
 
 ## El front en `/`
 
@@ -33,6 +38,7 @@ solo en rutas que no existen:
 | GET | `/editoriales` | no | — | 200, lista ordenada por id |
 | GET | `/categorias` | no | — | 200, lista ordenada por id |
 | GET | `/resenas` | no | query `libro_id` (opcional) | 200, lista ordenada por id |
+| GET | `/bibliotecarios/yo` | sí | — | 200, `{id, nombre, turno, correo}` de quien inició sesión |
 | GET | `/usuarios` | sí | — | 200, lista ordenada por id |
 | GET | `/prestamos` | sí | query `activos` (opcional): `true` solo los que siguen prestados, `false` solo los devueltos | 200, lista ordenada por id |
 | POST | `/prestamos` | sí | JSON `{usuario_id, libro_id, fecha_entrega}` (`fecha_entrega` en formato `AAAA-MM-DD`) | 201, el préstamo creado |
@@ -69,6 +75,7 @@ GET /editoriales      → [{"id":1,"nombre":"Fondo de Cultura Económica"},{"id"
 GET /categorias       → [{"id":1,"nombre":"Novela"},{"id":2,"nombre":"Cuento"},{"id":3,"nombre":"Ensayo"}]
 GET /resenas?libro_id=1
   → [{"id":1,"usuario_id":2,"libro_id":1,"calificacion":5,"comentario":"Corto y extraño; …","fecha":"2026-12-09"}, …]
+GET /bibliotecarios/yo → {"id":1,"nombre":"Ximena Ruvalcaba","turno":"matutino","correo":"ximena@inadaptados.mx"}
 GET /usuarios         → [{"id":1,"nombre":"Karla Pedroza","edad":22,"direccion":"Calle Nieto 305"}, …]
 GET /prestamos?activos=true
   → [{"id":2,"usuario_id":1,"libro_id":1,"fecha_inicio":"2026-12-09","fecha_entrega":"2026-12-23","fecha_devolucion":null}, …]
@@ -106,8 +113,8 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el 422, donde `detail` es una l
 | 400 | El usuario no existe | POST `/prestamos` | `No existe un usuario con ese id: 999999` |
 | 400 | El libro no existe | POST `/prestamos` | `No existe un libro con ese id: 999999` |
 | 401 | Correo o contraseña mal | `/login` | `Correo o contraseña incorrectos` |
-| 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros; `/recomendaciones`; GET `/usuarios`; GET y POST `/prestamos`; PATCH devolución | `Not authenticated` |
-| 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros; `/recomendaciones`; GET `/usuarios`; GET y POST `/prestamos`; PATCH devolución | `Token inválido o vencido` |
+| 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros; `/recomendaciones`; GET `/usuarios`, `/bibliotecarios/yo`; GET y POST `/prestamos`; PATCH devolución | `Not authenticated` |
+| 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros; `/recomendaciones`; GET `/usuarios`, `/bibliotecarios/yo`; GET y POST `/prestamos`; PATCH devolución | `Token inválido o vencido` |
 | 404 | El libro no existe | GET, PUT, DELETE `/libros/{id}` | `No existe un libro con id 999999` |
 | 404 | El préstamo no existe | PATCH `/prestamos/{id}/devolucion` | `No existe un préstamo con id 999999` |
 | 404 | La ruta no existe y se pidió con `GET` (también `GET /libros/`, con diagonal al final) | cualquiera | `Not Found` |

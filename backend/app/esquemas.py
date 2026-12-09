@@ -113,6 +113,17 @@ class RecomendacionLeer(BaseModel):
     motivo: str
 
 
+class BibliotecarioLeer(BaseModel):
+    """Sin contrasena_hash: el hash nunca sale de la base."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+    turno: str
+    correo: str
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"

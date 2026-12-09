@@ -5,6 +5,7 @@ from app.catalogo import Catalogo
 from app.circulacion import Circulacion
 from app.esquemas import (
     AutorLeer,
+    BibliotecarioLeer,
     CategoriaLeer,
     EditorialLeer,
     LibroActualizar,
@@ -92,6 +93,12 @@ def login(
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
 
     return Token(access_token=crear_token(bibliotecario.correo))
+
+
+@app.get("/bibliotecarios/yo", response_model=BibliotecarioLeer)
+def ver_bibliotecario_actual(bibliotecario: Bibliotecario = Depends(bibliotecario_actual)):
+    # El gafete ya trae a quien inició sesión: no hace falta buscarlo otra vez.
+    return bibliotecario
 
 
 @app.get("/libros", response_model=list[LibroLeer])
