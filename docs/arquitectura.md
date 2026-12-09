@@ -8,12 +8,12 @@ config.py             lee .env
       │
 basedatos.py          motor, Sesion, Base, obtener_sesion()
       │
-modelos.py            Autor, Editorial, Categoria, Libro, Usuario, Prestamo, Bibliotecario
+modelos.py            Autor, Editorial, Categoria, Libro, Usuario, Prestamo, Resena, Bibliotecario
       │
       ├── catalogo.py     Catalogo(sesion): lógica de los libros   (usa excepciones.py)
       ├── circulacion.py  Circulacion(sesion): prestar y devolver   (usa excepciones.py)
       ├── esquemas.py     LibroCrear, LibroActualizar, LibroLeer, AutorLeer, EditorialLeer,
-      │                   CategoriaLeer, UsuarioLeer, PrestamoCrear, PrestamoLeer,
+      │                   CategoriaLeer, UsuarioLeer, PrestamoCrear, PrestamoLeer, ResenaLeer,
       │                   PedidoDeRecomendacion, RecomendacionLeer, Token
       ├── ia.py           recomendar(gusto, libros): le pide a Gemini hasta 3 libros
       └── seguridad.py    bcrypt, JWT y el "gafete" bibliotecario_actual
@@ -55,7 +55,11 @@ solo conserva lo sembrado. Si las dos URL apuntan a la misma base, pytest se nie
   y borrarla (`borrar_base`, que nunca toca las bases del sistema de PostgreSQL).
 - **`modelos.py`** — las tablas. Un `Prestamo` une a un `Usuario` con un `Libro`; las listas
   `usuario.libros` y `libro.usuarios` son de solo lectura, así que un préstamo se crea instanciando
-  `Prestamo`.
+  `Prestamo`. `fecha_devolucion` vale `None` mientras el libro siga prestado, y el método
+  `Prestamo.devolver()` es lo único que la llena. Una `Resena` también une a un usuario con un libro,
+  con datos propios: la calificación (la base solo acepta de 1 a 5, con un `CheckConstraint`), un
+  comentario y la fecha. Las reseñas se borran junto con su libro: lo hace la base, con
+  `ON DELETE CASCADE` en `resenas.libro_id`.
 - **`catalogo.py`** — la clase `Catalogo` agrega, lista, busca y cuenta libros. Si un libro no existe lanza
   `LibroNoEncontradoError` en vez de devolver `None`.
 - **`circulacion.py`** — la clase `Circulacion`, el mostrador de préstamos, con el mismo patrón que

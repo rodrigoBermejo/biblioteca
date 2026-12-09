@@ -158,9 +158,11 @@ nula.
 2. Autogenerar y revisar que la migración trae el `CheckConstraint`; si no, agregarlo a mano.
 3. `ResenaLeer`; `GET /resenas` público con `?libro_id=` opcional, ordenado por id.
 4. Semilla: dos reseñas, solo si no hay ninguna.
-5. Pruebas: filtro por `libro_id`; la base rechaza una calificación de 6 (`IntegrityError`).
+5. Pruebas: filtro por `libro_id`; la base rechaza una calificación de 0 o de 6 (`IntegrityError`, 2
+   casos); borrar un libro con reseñas → 204 y se las lleva (`ON DELETE CASCADE` en la llave foránea:
+   sin él, borrar un libro reseñado respondería 500).
 
-- **Comprobación:** `& $py -m pytest backend` → `56 passed`.
+- **Comprobación:** `& $py -m pytest backend` → `58 passed`.
 - **Commit:** `feat: entidad Resena con GET /resenas`
 
 ## Paso 8 · El bibliotecario
@@ -171,10 +173,13 @@ nula.
 
 1. `BibliotecarioLeer` sin `contrasena_hash` (`id`, `nombre`, `turno`, `correo`).
 2. `GET /bibliotecarios/yo` con token: devuelve al que inició sesión.
-3. Pruebas: con token → 200 y la respuesta no trae `contrasena_hash`; la base de pruebas, recién
-   sembrada y sin el fixture `datos`, tiene exactamente 1 bibliotecario.
+3. Semilla: si el `.env` cambia de correo, `sembrar_bibliotecaria` actualiza a la bibliotecaria que ya
+   existe en vez de crear una segunda.
+4. Pruebas: sin token → 401; con token → 200 y la respuesta no trae `contrasena_hash`; la base de
+   pruebas, recién sembrada y sin el fixture `datos`, tiene exactamente 1 bibliotecario; cambiar el
+   correo del `.env` y volver a sembrar no crea otra.
 
-- **Comprobación:** `& $py -m pytest backend` → `59 passed`.
+- **Comprobación:** `& $py -m pytest backend` → `62 passed`.
 - **Commit:** `feat: GET /bibliotecarios/yo y prueba del bibliotecario único`
 
 ## Paso 9 · Documentación y cierre
@@ -189,6 +194,6 @@ nula.
 4. BACKLOG: marcar lo resuelto.
 5. Recorrer la lista de la entrega desde un clon limpio (bases `biblioteca_readme*`).
 
-- **Comprobación:** `& $py -m pytest backend` → `59 passed`; `alembic heads` → una sola cabeza;
+- **Comprobación:** `& $py -m pytest backend` → `62 passed`; `alembic heads` → una sola cabeza;
   `alembic check` → `No new upgrade operations detected.`
 - **Commit:** `docs: README, contrato y arquitectura de la entrega final`

@@ -2,7 +2,7 @@ from datetime import date
 
 from app.basedatos import Base
 from app.excepciones import PrestamoYaDevueltoError
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import CheckConstraint, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -69,6 +69,12 @@ class Libro(Base):
         secondary="prestamos", back_populates="libros", viewonly=True
     )
 
+    # Las reseñas son del libro: si el libro se borra, se van con él. Lo hace la base
+    # (ON DELETE CASCADE en resenas.libro_id); passive_deletes le dice al ORM que la deje.
+    resenas: Mapped[list["Resena"]] = relationship(
+        back_populates="libro", order_by="Resena.id", passive_deletes=True
+    )
+
     def mostrar(self):
         return f"{self.nombre} - {self.autor.nombre} ({self.editorial.nombre})"
 
@@ -90,6 +96,10 @@ class Usuario(Base):
 
     libros: Mapped[list["Libro"]] = relationship(
         secondary="prestamos", back_populates="usuarios", viewonly=True
+    )
+
+    resenas: Mapped[list["Resena"]] = relationship(
+        back_populates="usuario", order_by="Resena.id"
     )
 
     def __repr__(self):
@@ -120,6 +130,27 @@ class Prestamo(Base):
 
     def __repr__(self):
         return f"<Prestamo usuario={self.usuario_id} libro={self.libro_id}>"
+
+
+class Resena(Base):
+    __tablename__ = "resenas"
+    # La regla vive en la base: aunque alguien se salte la API, Postgres no acepta un 6.
+    __table_args__ = (
+        CheckConstraint("calificacion BETWEEN 1 AND 5", name="resenas_calificacion_de_1_a_5"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
+    libro_id: Mapped[int] = mapped_column(ForeignKey("libros.id", ondelete="CASCADE"))
+    calificacion: Mapped[int]
+    comentario: Mapped[str] = mapped_column(String(500))
+    fecha: Mapped[date] = mapped_column(default=date.today)
+
+    usuario: Mapped["Usuario"] = relationship(back_populates="resenas")
+    libro: Mapped["Libro"] = relationship(back_populates="resenas")
+
+    def __repr__(self):
+        return f"<Resena {self.id}: libro={self.libro_id} {self.calificacion}/5>"
 
 
 class Bibliotecario(Base):

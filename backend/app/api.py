@@ -14,6 +14,7 @@ from app.esquemas import (
     PrestamoCrear,
     PrestamoLeer,
     RecomendacionLeer,
+    ResenaLeer,
     Token,
     UsuarioLeer,
 )
@@ -29,7 +30,16 @@ from app.ia import obtener_recomendador
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
-from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro, Prestamo, Usuario
+from app.modelos import (
+    Autor,
+    Bibliotecario,
+    Categoria,
+    Editorial,
+    Libro,
+    Prestamo,
+    Resena,
+    Usuario,
+)
 from app.seguridad import bibliotecario_actual, crear_token, verificar_contrasena
 from sqlalchemy.orm import Session
 
@@ -193,6 +203,14 @@ def listar_editoriales(sesion: Session = Depends(obtener_sesion)):
 @app.get("/categorias", response_model=list[CategoriaLeer])
 def listar_categorias(sesion: Session = Depends(obtener_sesion)):
     return sesion.query(Categoria).order_by(Categoria.id).all()
+
+
+@app.get("/resenas", response_model=list[ResenaLeer])
+def listar_resenas(libro_id: int | None = None, sesion: Session = Depends(obtener_sesion)):
+    consulta = sesion.query(Resena).order_by(Resena.id)
+    if libro_id is not None:
+        consulta = consulta.filter_by(libro_id=libro_id)
+    return consulta.all()
 
 
 # Usuarios y préstamos traen datos personales (nombre, edad, dirección, qué lee cada quien):

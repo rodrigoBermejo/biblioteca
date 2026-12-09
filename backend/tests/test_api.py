@@ -9,11 +9,21 @@ from app.excepciones import ErrorDelProveedorIA
 from app.ia import Recomendacion, obtener_recomendador
 from fastapi.testclient import TestClient
 from jose import jwt
-from app.modelos import Autor, Bibliotecario, Categoria, Editorial, Libro, Prestamo, Usuario
+from app.modelos import (
+    Autor,
+    Bibliotecario,
+    Categoria,
+    Editorial,
+    Libro,
+    Prestamo,
+    Resena,
+    Usuario,
+)
 from app.seguridad import ALGORITMO, CLAVE_SECRETA, hashear, verificar_contrasena
 from semilla import sembrar_bibliotecaria
 from sqlalchemy import func
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 # Datos que solo existen dentro de la transaccion de cada prueba: al terminar
@@ -536,6 +546,65 @@ def test_un_libro_devuelto_se_puede_volver_a_prestar(
 
     assert respuesta.status_code == 201
     assert respuesta.json()["id"] != prestamo_id
+
+
+# --- Reseñas: GET /resenas, público ------------------------------------------------------------
+
+
+def una_resena(usuario_id, libro_id, calificacion=5):
+    return Resena(
+        usuario_id=usuario_id,
+        libro_id=libro_id,
+        calificacion=calificacion,
+        comentario="Reseña de pruebas",
+    )
+
+
+def test_listar_resenas_sin_token_filtra_por_libro_y_ordena_por_id(
+    cliente, sesion, lectora_y_libro
+):
+    usuario_id, libro_id = lectora_y_libro
+    otro_libro_id = sesion.query(Libro.id).filter(Libro.id != libro_id).first()[0]
+    primera, de_otro_libro, segunda = (
+        una_resena(usuario_id, libro_id),
+        una_resena(usuario_id, otro_libro_id),
+        una_resena(usuario_id, libro_id, calificacion=3),
+    )
+    for resena in (primera, de_otro_libro, segunda):
+        sesion.add(resena)
+        sesion.flush()
+    # El truco de siempre: la reseña que se actualiza queda al final de la tabla.
+    primera.comentario = "Reseña de pruebas, corregida"
+    sesion.flush()
+
+    respuesta = cliente.get("/resenas", params={"libro_id": libro_id})
+
+    assert respuesta.status_code == 200
+    assert [resena["id"] for resena in respuesta.json()] == [primera.id, segunda.id]
+    assert respuesta.json()[0]["comentario"] == "Reseña de pruebas, corregida"
+    assert respuesta.json()[0]["fecha"] == date.today().isoformat()
+
+
+@pytest.mark.parametrize("calificacion", [0, 6])
+def test_la_base_rechaza_una_calificacion_fuera_de_1_a_5(sesion, lectora_y_libro, calificacion):
+    with pytest.raises(IntegrityError, match="resenas_calificacion_de_1_a_5"):
+        with sesion.begin_nested():
+            sesion.add(una_resena(*lectora_y_libro, calificacion=calificacion))
+
+
+def test_borrar_un_libro_con_resenas_responde_204_y_se_lleva_sus_resenas(
+    cliente, sesion, lectora_y_libro, encabezados_con_token
+):
+    resena = una_resena(*lectora_y_libro)
+    sesion.add(resena)
+    sesion.flush()
+    resena_id = resena.id
+    _, libro_id = lectora_y_libro
+
+    respuesta = cliente.delete(f"/libros/{libro_id}", headers=encabezados_con_token)
+
+    assert respuesta.status_code == 204
+    assert sesion.get(Resena, resena_id) is None
 
 
 # --- Recomendador del mostrador ---------------------------------------------------------------

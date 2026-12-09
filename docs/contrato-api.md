@@ -32,6 +32,7 @@ solo en rutas que no existen:
 | GET | `/autores` | no | — | 200, lista ordenada por id |
 | GET | `/editoriales` | no | — | 200, lista ordenada por id |
 | GET | `/categorias` | no | — | 200, lista ordenada por id |
+| GET | `/resenas` | no | query `libro_id` (opcional) | 200, lista ordenada por id |
 | GET | `/usuarios` | sí | — | 200, lista ordenada por id |
 | GET | `/prestamos` | sí | query `activos` (opcional): `true` solo los que siguen prestados, `false` solo los devueltos | 200, lista ordenada por id |
 | POST | `/prestamos` | sí | JSON `{usuario_id, libro_id, fecha_entrega}` (`fecha_entrega` en formato `AAAA-MM-DD`) | 201, el préstamo creado |
@@ -40,7 +41,7 @@ solo en rutas que no existen:
 | GET | `/libros/{libro_id}` | no | `libro_id` entero | 200 |
 | POST | `/libros` | sí | JSON `{nombre, autor_id, editorial_id, categoria_id}` | 201, el libro creado |
 | PUT | `/libros/{libro_id}` | sí | JSON `{nombre, autor_id, editorial_id, categoria_id}` (reemplazo completo) | 200, el libro actualizado |
-| DELETE | `/libros/{libro_id}` | sí | — | 204, sin cuerpo |
+| DELETE | `/libros/{libro_id}` | sí | — | 204, sin cuerpo; las reseñas del libro se borran con él |
 | POST | `/recomendaciones` | sí | JSON `{gusto}` | 200, lista de 0 a 3 `{libro_id, nombre, motivo}` |
 
 Reglas de un préstamo: `usuario_id` y `libro_id` enteros ≥ 1 que existan; `fecha_entrega` posterior a
@@ -66,6 +67,8 @@ POST /login           username=ximena@inadaptados.mx&password=…
 GET /autores          → [{"id":1,"nombre":"Juan Rulfo"},{"id":2,"nombre":"Elena Garro"}]
 GET /editoriales      → [{"id":1,"nombre":"Fondo de Cultura Económica"},{"id":2,"nombre":"Joaquín Mortiz"}]
 GET /categorias       → [{"id":1,"nombre":"Novela"},{"id":2,"nombre":"Cuento"},{"id":3,"nombre":"Ensayo"}]
+GET /resenas?libro_id=1
+  → [{"id":1,"usuario_id":2,"libro_id":1,"calificacion":5,"comentario":"Corto y extraño; …","fecha":"2026-12-09"}, …]
 GET /usuarios         → [{"id":1,"nombre":"Karla Pedroza","edad":22,"direccion":"Calle Nieto 305"}, …]
 GET /prestamos?activos=true
   → [{"id":2,"usuario_id":1,"libro_id":1,"fecha_inicio":"2026-12-09","fecha_entrega":"2026-12-23","fecha_devolucion":null}, …]
@@ -143,7 +146,7 @@ Formato del 422 (mensajes de Pydantic, en inglés):
 | `skip` < 0 | `["query","skip"]` | `Input should be greater than or equal to 0` |
 | `fecha_entrega` hoy o antes | `["body","fecha_entrega"]` | `Value error, La fecha de entrega tiene que ser posterior a hoy` |
 | `activos` que no es booleano | `["query","activos"]` | `Input should be a valid boolean, unable to interpret input` |
-| `autor_id`, `libro_id` o `prestamo_id` no numérico | `["query","autor_id"]` / `["path","libro_id"]` | `Input should be a valid integer, unable to parse string as an integer` |
+| `autor_id`, `libro_id` o `prestamo_id` no numérico | `["query","autor_id"]` / `["path","libro_id"]` / `["query","libro_id"]` | `Input should be a valid integer, unable to parse string as an integer` |
 | `/login` sin campos o mandado como JSON | `["body","username"]`, `["body","password"]` | `Field required` |
 | `gusto` de menos de 3 / más de 300 | `["body","gusto"]` | `String should have at least 3 characters` / `… at most 300 characters` |
 | `gusto` solo espacios | `["body","gusto"]` | `Value error, El gusto no puede ser solo espacios` |

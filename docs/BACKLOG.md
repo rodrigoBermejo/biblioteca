@@ -151,7 +151,7 @@ corregido, seguido al pie de la letra: `opentelemetry-api` 1.45.3, `python -m py
   3. `ResenaLeer` y `GET /resenas?libro_id=`.
   4. Semilla con dos reseñas si no hay ninguna.
   5. Pruebas: filtro por libro; la base rechaza una calificación de 6.
-- **Criterio de aceptación:** `pytest backend` → `56 passed`; `curl.exe
+- **Criterio de aceptación:** `pytest backend` → `58 passed`; `curl.exe
   "http://127.0.0.1:8000/resenas?libro_id=1"` → solo reseñas de ese libro.
 - **Depende de:** nada (se hace después de H6 para no mezclar migraciones).
 

@@ -44,6 +44,17 @@ class PrestamoLeer(BaseModel):
     fecha_devolucion: date | None
 
 
+class ResenaLeer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    usuario_id: int
+    libro_id: int
+    calificacion: int
+    comentario: str
+    fecha: date
+
+
 class PrestamoCrear(BaseModel):
     usuario_id: int = Field(ge=1)
     libro_id: int = Field(ge=1)
