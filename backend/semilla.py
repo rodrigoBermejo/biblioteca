@@ -29,9 +29,11 @@ def sembrar_catalogo(sesion, catalogo):
     sesion.add_all([rulfo, garro, fce, mortiz])
     sesion.commit()
 
-    catalogo.agregar_libro("Pedro Páramo", rulfo.id, fce.id)
-    catalogo.agregar_libro("El llano en llamas", rulfo.id, fce.id)
-    catalogo.agregar_libro("Los recuerdos del porvenir", garro.id, mortiz.id)
+    novela = sesion.query(Categoria).filter_by(nombre="Novela").one()
+    cuento = sesion.query(Categoria).filter_by(nombre="Cuento").one()
+    catalogo.agregar_libro("Pedro Páramo", rulfo.id, fce.id, novela.id)
+    catalogo.agregar_libro("El llano en llamas", rulfo.id, fce.id, cuento.id)
+    catalogo.agregar_libro("Los recuerdos del porvenir", garro.id, mortiz.id, novela.id)
 
     karla = Usuario(nombre="Karla Pedroza", edad=22, direccion="Calle Nieto 305")
     beto = Usuario(nombre="Beto Rangel", edad=19, direccion="Av. Madero 120")

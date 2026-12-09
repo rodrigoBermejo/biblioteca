@@ -45,6 +45,11 @@ def revisar_referencias(datos: LibroCrear, sesion: Session) -> None:
             status_code=400,
             detail=f"No existe una editorial con ese id: {datos.editorial_id}",
         )
+    if sesion.get(Categoria, datos.categoria_id) is None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No existe una categoría con ese id: {datos.categoria_id}",
+        )
 
 
 @app.get("/salud")

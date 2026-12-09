@@ -34,13 +34,13 @@ solo en rutas que no existen:
 | GET | `/categorias` | no | — | 200, lista ordenada por id |
 | GET | `/libros` | no | query `skip` (≥0, def. 0), `limit` (1–100, def. 10), `autor_id` (opcional) | 200, lista ordenada por id |
 | GET | `/libros/{libro_id}` | no | `libro_id` entero | 200 |
-| POST | `/libros` | sí | JSON `{nombre, autor_id, editorial_id}` | 201, el libro creado |
-| PUT | `/libros/{libro_id}` | sí | JSON `{nombre, autor_id, editorial_id}` (reemplazo completo) | 200, el libro actualizado |
+| POST | `/libros` | sí | JSON `{nombre, autor_id, editorial_id, categoria_id}` | 201, el libro creado |
+| PUT | `/libros/{libro_id}` | sí | JSON `{nombre, autor_id, editorial_id, categoria_id}` (reemplazo completo) | 200, el libro actualizado |
 | DELETE | `/libros/{libro_id}` | sí | — | 204, sin cuerpo |
 | POST | `/recomendaciones` | sí | JSON `{gusto}` | 200, lista de 0 a 3 `{libro_id, nombre, motivo}` |
 
-Reglas del cuerpo de un libro: `nombre` de 1 a 200 caracteres y no solo espacios; `autor_id` y
-`editorial_id` enteros ≥ 1 que existan. `autor_id` se filtra antes de aplicar `skip`/`limit`.
+Reglas del cuerpo de un libro: `nombre` de 1 a 200 caracteres y no solo espacios; `autor_id`,
+`editorial_id` y `categoria_id` enteros ≥ 1 que existan. `autor_id` se filtra antes de aplicar `skip`/`limit`.
 
 **Recomendador del mostrador.** `POST /recomendaciones` le manda a Gemini el catálogo completo (id,
 nombre, autor y editorial) y el `gusto` del lector, de 3 a 300 caracteres y no solo espacios. La
@@ -59,13 +59,13 @@ GET /autores          → [{"id":1,"nombre":"Juan Rulfo"},{"id":2,"nombre":"Elen
 GET /editoriales      → [{"id":1,"nombre":"Fondo de Cultura Económica"},{"id":2,"nombre":"Joaquín Mortiz"}]
 GET /categorias       → [{"id":1,"nombre":"Novela"},{"id":2,"nombre":"Cuento"},{"id":3,"nombre":"Ensayo"}]
 GET /libros?autor_id=1
-  → [{"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1},
-     {"id":2,"nombre":"El llano en llamas","autor_id":1,"editorial_id":1}]
-GET /libros/1         → {"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1}
-POST /libros          {"nombre":"Andamos huyendo Lola","autor_id":2,"editorial_id":2}
-                      → 201 {"id":309,"nombre":"Andamos huyendo Lola","autor_id":2,"editorial_id":2}
-PUT /libros/309       {"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2}
-                      → 200 {"id":309,"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2}
+  → [{"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1,"categoria_id":1},
+     {"id":2,"nombre":"El llano en llamas","autor_id":1,"editorial_id":1,"categoria_id":2}]
+GET /libros/1         → {"id":1,"nombre":"Pedro Páramo","autor_id":1,"editorial_id":1,"categoria_id":1}
+POST /libros          {"nombre":"Andamos huyendo Lola","autor_id":2,"editorial_id":2,"categoria_id":2}
+                      → 201 {"id":309,"nombre":"Andamos huyendo Lola","autor_id":2,"editorial_id":2,"categoria_id":2}
+PUT /libros/309       {"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2,"categoria_id":2}
+                      → 200 {"id":309,"nombre":"Andamos huyendo Lola (2a ed.)","autor_id":2,"editorial_id":2,"categoria_id":2}
 DELETE /libros/309    → 204 (cuerpo vacío)
 DELETE /libros/1      → 409 {"detail":"El libro 1 tiene 2 préstamos"}
 POST /recomendaciones {"gusto":"le gustó Pedro Páramo, quiere algo corto y mexicano"}
@@ -84,6 +84,7 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el 422, donde `detail` es una l
 |---|---|---|---|
 | 400 | El autor no existe | POST, PUT libros | `No existe un autor con ese id: 999999` |
 | 400 | La editorial no existe | POST, PUT libros | `No existe una editorial con ese id: 999999` |
+| 400 | La categoría no existe | POST, PUT libros | `No existe una categoría con ese id: 999999` |
 | 401 | Correo o contraseña mal | `/login` | `Correo o contraseña incorrectos` |
 | 401 | Falta el encabezado `Authorization` (trae `WWW-Authenticate: Bearer`) | POST, PUT, DELETE libros; `/recomendaciones` | `Not authenticated` |
 | 401 | Token malformado, vencido, sin `sub` o de un correo que ya no existe | POST, PUT, DELETE libros; `/recomendaciones` | `Token inválido o vencido` |
@@ -99,7 +100,7 @@ Todos responden `{"detail": "<mensaje>"}`, salvo el 422, donde `detail` es una l
 | 504 | Gemini tardó más de 20 segundos | `/recomendaciones` | `Gemini tardó más de 20 segundos en responder` |
 
 Orden de los chequeos: primero el token (401), luego la validación (422), luego el libro (404) y
-al final autor y editorial (400, primero el autor). En `/recomendaciones`: token (401), validación
+al final autor, editorial y categoría (400, en ese orden). En `/recomendaciones`: token (401), validación
 (422), catálogo vacío (404) y al final Gemini (503, 504 o 502).
 
 Formato del 422 (mensajes de Pydantic, en inglés):
@@ -114,7 +115,7 @@ Formato del 422 (mensajes de Pydantic, en inglés):
 | `nombre` vacío | `["body","nombre"]` | `String should have at least 1 character` |
 | `nombre` solo espacios | `["body","nombre"]` | `Value error, El nombre no puede ser solo espacios` |
 | `nombre` de más de 200 | `["body","nombre"]` | `String should have at most 200 characters` |
-| `autor_id` o `editorial_id` < 1 | `["body","autor_id"]` | `Input should be greater than or equal to 1` |
+| `autor_id`, `editorial_id` o `categoria_id` < 1 | `["body","autor_id"]` | `Input should be greater than or equal to 1` |
 | Falta un campo | `["body","editorial_id"]` | `Field required` (uno por campo faltante) |
 | `limit` > 100 / < 1 | `["query","limit"]` | `Input should be less than or equal to 100` / `… greater than or equal to 1` |
 | `skip` < 0 | `["query","skip"]` | `Input should be greater than or equal to 0` |

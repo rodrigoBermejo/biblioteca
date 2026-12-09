@@ -29,12 +29,14 @@ class LibroLeer(BaseModel):
     nombre: str
     autor_id: int
     editorial_id: int
+    categoria_id: int
 
 
 class LibroCrear(BaseModel):
     nombre: str = Field(min_length=1, max_length=200)
     autor_id: int = Field(ge=1)
     editorial_id: int = Field(ge=1)
+    categoria_id: int = Field(ge=1)
 
     @field_validator("nombre")
     @classmethod

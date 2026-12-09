@@ -39,6 +39,10 @@ class Categoria(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     nombre: Mapped[str] = mapped_column(String(50), unique=True)
 
+    libros: Mapped[list["Libro"]] = relationship(
+        back_populates="categoria", order_by="Libro.id"
+    )
+
     def __repr__(self):
         return f"<Categoria {self.id}: {self.nombre}>"
 
@@ -50,9 +54,11 @@ class Libro(Base):
     nombre: Mapped[str] = mapped_column(String(200))
     autor_id: Mapped[int] = mapped_column(ForeignKey("autores.id"))
     editorial_id: Mapped[int] = mapped_column(ForeignKey("editoriales.id"))
+    categoria_id: Mapped[int] = mapped_column(ForeignKey("categorias.id"))
 
     autor: Mapped["Autor"] = relationship(back_populates="libros")
     editorial: Mapped["Editorial"] = relationship(back_populates="libros")
+    categoria: Mapped["Categoria"] = relationship(back_populates="libros")
 
     prestamos: Mapped[list["Prestamo"]] = relationship(
         back_populates="libro", order_by="Prestamo.id"

@@ -38,12 +38,18 @@ def sesion(motor_de_pruebas):
 def datos(sesion):
     autor = Autor(nombre="Autora de pruebas")
     editorial = Editorial(nombre="Editorial de pruebas")
-    sesion.add_all([autor, editorial])
+    categoria = Categoria(nombre="Categoría del fixture")
+    sesion.add_all([autor, editorial, categoria])
     sesion.flush()
 
     sesion.add_all(
         [
-            Libro(nombre=f"Libro de pruebas {numero}", autor_id=autor.id, editorial_id=editorial.id)
+            Libro(
+                nombre=f"Libro de pruebas {numero}",
+                autor_id=autor.id,
+                editorial_id=editorial.id,
+                categoria_id=categoria.id,
+            )
             for numero in range(1, 4)
         ]
     )
@@ -56,7 +62,7 @@ def datos(sesion):
         )
     )
     sesion.flush()
-    return {"autor_id": autor.id, "editorial_id": editorial.id}
+    return {"autor_id": autor.id, "editorial_id": editorial.id, "categoria_id": categoria.id}
 
 
 @pytest.fixture
@@ -163,6 +169,27 @@ def test_crear_libro_con_nombre_de_201_caracteres_responde_422_y_no_500(
     respuesta = cliente.post("/libros", json=libro, headers=encabezados_con_token)
 
     assert respuesta.status_code == 422
+
+
+def test_crear_libro_con_categoria_inexistente_responde_400_con_su_mensaje(
+    cliente, sesion, datos, encabezados_con_token
+):
+    inexistente = sesion.query(func.max(Categoria.id)).scalar() + 1000
+    libro = {"nombre": "Libro sin categoría real", **datos, "categoria_id": inexistente}
+
+    respuesta = cliente.post("/libros", json=libro, headers=encabezados_con_token)
+
+    assert respuesta.status_code == 400
+    assert respuesta.json() == {"detail": f"No existe una categoría con ese id: {inexistente}"}
+
+
+def test_ver_un_libro_trae_su_categoria_id(cliente, sesion, datos):
+    libro = sesion.query(Libro).filter_by(autor_id=datos["autor_id"]).first()
+
+    respuesta = cliente.get(f"/libros/{libro.id}")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["categoria_id"] == datos["categoria_id"]
 
 
 def test_listar_libros_con_skip_0_y_limit_2_trae_exactamente_2_libros(cliente):
@@ -385,9 +412,7 @@ def test_un_gusto_muy_corto_solo_espacios_o_muy_largo_responde_422(
 
 
 def test_recomienda_maximo_3_libros_y_sin_repetir(cliente, sesion, datos, encabezados_con_token):
-    cuarto = Libro(
-        nombre="Libro de pruebas 4", autor_id=datos["autor_id"], editorial_id=datos["editorial_id"]
-    )
+    cuarto = Libro(nombre="Libro de pruebas 4", **datos)
     sesion.add(cuarto)
     sesion.flush()
     primero, segundo, tercero, cuarto_id = ids_de_los_libros_de_prueba(sesion, datos)
