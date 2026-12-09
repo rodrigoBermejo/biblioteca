@@ -30,7 +30,7 @@ mensajes de error con acentos.
 
 ## Comandos
 
-Estructura: en la raíz van `iniciar.py`, `CLAUDE.md`, `README.md`, `.gitignore` y `docs/`; el resto
+Estructura: en la raíz van `iniciar.py`, `CLAUDE.md`, `README.md`, `LICENSE` (MIT), `.gitignore` y `docs/`; el resto
 del código vive en `backend/`. El código de la API es el paquete `backend/app/` y se importa como
 `from app.basedatos import ...`. El entorno virtual es `.venv/` en la raíz.
 

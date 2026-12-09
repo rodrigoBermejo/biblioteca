@@ -96,7 +96,7 @@ Si falta una variable o tiene un valor inválido, el programa no arranca y te di
 ```
 biblioteca/
 ├── iniciar.py           prepara la base y levanta la API
-├── README.md · CLAUDE.md · .gitignore
+├── README.md · CLAUDE.md · LICENSE · .gitignore
 ├── docs/
 │   └── arquitectura.md  cómo se conectan los módulos y qué hace cada ruta
 └── backend/
@@ -134,3 +134,8 @@ biblioteca/
 `/` responde 404 a propósito: queda libre para el front. Cada ruta con ejemplos y mensajes de error
 exactos está en [docs/contrato-api.md](docs/contrato-api.md); cómo se conectan los módulos, en
 [docs/arquitectura.md](docs/arquitectura.md).
+
+## Licencia
+
+[MIT](LICENSE): puedes usar, copiar, modificar y compartir este código, también en tus propios
+proyectos, siempre que conserves el aviso de copyright.
