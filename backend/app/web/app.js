@@ -20,6 +20,7 @@ const ETIQUETAS = {
   libro_id: "Id del libro",
   skip: "Inicio",
   limit: "Límite",
+  gusto: "Lo que busca el lector",
 };
 const CAMPOS_DEL_LIBRO = ["nombre", "autor_id", "editorial_id"];
 
@@ -34,6 +35,7 @@ let libro_en_edicion = null;   // null = dar de alta; un libro = editarlo
 let libro_a_borrar = null;
 let peticion_detalle = 0;
 let id_del_detalle = null;
+let peticion_recomendacion = 0;
 let primera_carga = true;
 
 function $(selector) {
@@ -420,6 +422,7 @@ function abrir_login() {
   $("#login-error").hidden = true;
   $("#login-clave").value = "";
   marcar_login([]);
+  reiniciar_recomendador();
   enfocar($("#vista-login h1"));
 }
 
@@ -750,6 +753,112 @@ async function confirmar_baja() {
   }
 }
 
+// --- Recomendar a un lector ---
+
+function limpiar_recomendacion() {
+  $("#recomendar-gusto").removeAttribute("aria-invalid");
+  $("#recomendar-error-campo").hidden = true;
+  $("#recomendar-error-campo").textContent = "";
+  $("#recomendar-error").hidden = true;
+  $("#recomendar-lista").hidden = true;
+  $("#recomendar-lista").replaceChildren();
+  $("#recomendar-estado").textContent = "";
+}
+
+// Al salir del panel (cerrar sesión o sesión vencida) la caja queda como nueva. Si había una
+// recomendación en camino, su respuesta se ignora.
+function reiniciar_recomendador() {
+  peticion_recomendacion += 1;
+  poner_pensando(false);
+  limpiar_recomendacion();
+  $("#recomendar-gusto").value = "";
+}
+
+function poner_pensando(pensando) {
+  // readOnly y no disabled: así el campo no pierde el foco mientras esperamos.
+  $("#recomendar-gusto").readOnly = pensando;
+  const boton = $("#recomendar-enviar");
+  boton.disabled = pensando;
+  boton.setAttribute("aria-busy", pensando);
+  boton.textContent = pensando ? "Pensando…" : "Recomendar";
+}
+
+function marcar_gusto(mensaje) {
+  $("#recomendar-gusto").setAttribute("aria-invalid", "true");
+  $("#recomendar-error-campo").textContent = mensaje;
+  $("#recomendar-error-campo").hidden = false;
+  $("#recomendar-gusto").focus();
+}
+
+function mostrar_error_de_recomendacion(texto) {
+  $("#recomendar-error-mensaje").textContent = texto;
+  $("#recomendar-error").hidden = false;
+}
+
+function pintar_recomendaciones(recomendaciones) {
+  if (recomendaciones.length === 0) {
+    $("#recomendar-estado").textContent =
+      "No encontramos en el catálogo un libro para eso. Prueba a describirlo de otra forma.";
+    return;
+  }
+  $("#recomendar-estado").textContent =
+    recomendaciones.length === 1 ? "1 libro recomendado." : `${recomendaciones.length} libros recomendados.`;
+
+  const filas = recomendaciones.map((recomendacion) => {
+    const fila = document.createElement("li");
+    fila.className = "recomendacion";
+    const encabezado = document.createElement("div");
+    encabezado.className = "recomendacion-encabezado";
+    const nombre = document.createElement("span");
+    nombre.className = "fila-nombre";
+    nombre.textContent = recomendacion.nombre;
+    const id = document.createElement("span");
+    id.className = "fila-id";
+    id.textContent = "ID " + recomendacion.libro_id;
+    encabezado.append(nombre, id);
+    const motivo = document.createElement("p");
+    motivo.className = "recomendacion-motivo";
+    motivo.textContent = recomendacion.motivo;
+    fila.append(encabezado, motivo);
+    return fila;
+  });
+  $("#recomendar-lista").replaceChildren(...filas);
+  $("#recomendar-lista").hidden = false;
+}
+
+async function pedir_recomendacion(evento) {
+  evento.preventDefault();
+  limpiar_recomendacion();
+  const peticion = ++peticion_recomendacion;
+
+  // El texto va tal cual: la API decide si es muy corto, muy largo o solo espacios.
+  const gusto = $("#recomendar-gusto").value;
+  poner_pensando(true);
+  $("#recomendar-estado").textContent = "Pensando…";
+  const respuesta = await pedir("/recomendaciones", {
+    metodo: "POST",
+    con_token: true,
+    encabezados: { "Content-Type": "application/json" },
+    cuerpo: JSON.stringify({ gusto: gusto }),
+  });
+  if (peticion !== peticion_recomendacion) {
+    return;  // la caja se reinició mientras esperábamos
+  }
+  poner_pensando(false);
+  $("#recomendar-estado").textContent = "";
+
+  if (respuesta.ok) {
+    pintar_recomendaciones(respuesta.datos);
+  } else if (respuesta.status === 401) {
+    volver_a_login(null);
+  } else if (respuesta.status === 422 && respuesta.datos && Array.isArray(respuesta.datos.detail)) {
+    marcar_gusto(respuesta.datos.detail.map(traducir_error).join(" "));
+  } else {
+    // 404 (catálogo vacío), 502, 503 y 504 traen un mensaje claro de la API: lo mostramos tal cual.
+    mostrar_error_de_recomendacion(texto_de_error(respuesta));
+  }
+}
+
 // ---------- Eventos ----------
 
 function libro_de_la_fila(boton) {
@@ -807,6 +916,7 @@ function conectar_eventos() {
   $("#formulario-libro").addEventListener("submit", guardar_libro);
   $("#formulario-cancelar").addEventListener("click", cancelar_formulario);
   $("#formulario-volver").addEventListener("click", cancelar_formulario);
+  $("#recomendar-formulario").addEventListener("submit", pedir_recomendacion);
 
   $("#dialogo-cancelar").addEventListener("click", () => $("#dialogo-baja").close());
   $("#dialogo-entendido").addEventListener("click", () => $("#dialogo-baja").close());

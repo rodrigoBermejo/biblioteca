@@ -372,6 +372,31 @@ a.fila-libro:hover { border-color: var(--tinta); }
 
 .botones-formulario { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 10px; padding-top: 4px; }
 
+/* Caja "Recomendar a un lector" */
+.caja-recomendar { margin-top: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.caja-recomendar .resumen { margin-top: 0; }
+.caja-recomendar .resumen:empty { display: none; }
+.titulo-caja { font-size: 22px; font-weight: 800; line-height: 1.2; }
+.fila-recomendar { display: flex; gap: 10px; }
+.fila-recomendar .control { flex: 1 1 auto; min-width: 0; }
+.fila-recomendar .boton { flex: 0 0 auto; min-width: 150px; }
+.ayuda { font-size: 14px; color: var(--tinta-suave); }
+
+.lista-recomendaciones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.recomendacion {
+  padding: 14px 18px;
+  border-left: 4px solid var(--celeste);
+  border-radius: 8px;
+  background: var(--celeste-claro);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recomendacion-encabezado { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.recomendacion-motivo { color: var(--tinta); }
+
 /* Diálogo de baja: <dialog> nativo, abierto con showModal() */
 .dialogo {
   width: calc(100% - 32px);
@@ -411,5 +436,7 @@ a.fila-libro:hover { border-color: var(--tinta); }
   .fila-acciones { max-width: none; }
   .paginacion .boton { padding: 0 14px; }
   .formulario-libro { padding: 22px 18px; }
+  .caja-recomendar { padding: 20px 16px; }
+  .fila-recomendar { flex-direction: column; }
   .dialogo { padding: 22px; }
 }
