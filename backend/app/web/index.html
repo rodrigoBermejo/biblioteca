@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Biblioteca Inadaptados</title>
+<!-- Sin ícono propio: un data: vacío evita que el navegador pida /favicon.ico y reciba 404. -->
+<link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&family=Source+Code+Pro:wght@400;500;600&display=swap">
@@ -219,6 +221,37 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
+
+      <section class="tarjeta caja-recomendar" aria-labelledby="recomendar-titulo">
+        <div>
+          <h2 class="titulo-caja" id="recomendar-titulo">Recomendar a un lector</h2>
+          <p class="texto-secundario">Escribe lo que busca y te sugerimos hasta 3 libros del catálogo.</p>
+        </div>
+
+        <form class="campo" id="recomendar-formulario" novalidate>
+          <label for="recomendar-gusto">¿Qué busca el lector?</label>
+          <p class="ayuda" id="recomendar-ayuda">Cuéntalo como te lo contó el lector, de 3 a 300 caracteres.</p>
+          <div class="fila-recomendar">
+            <input id="recomendar-gusto" class="control" type="text" autocomplete="off"
+                   placeholder="Le gustó Pedro Páramo, quiere algo corto y mexicano"
+                   aria-describedby="recomendar-ayuda recomendar-error-campo">
+            <button type="submit" class="boton boton-primario" id="recomendar-enviar">Recomendar</button>
+          </div>
+          <p class="error-campo" id="recomendar-error-campo" hidden></p>
+        </form>
+
+        <p class="resumen" id="recomendar-estado" role="status" aria-live="polite"></p>
+
+        <div class="aviso aviso-error" id="recomendar-error" role="alert" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>
+          <div>
+            <p class="aviso-titulo">No se pudo recomendar.</p>
+            <p id="recomendar-error-mensaje"></p>
+          </div>
+        </div>
+
+        <ol class="lista-recomendaciones" id="recomendar-lista" hidden></ol>
+      </section>
 
       <div class="filtros">
         <div class="campo campo-filtro">
