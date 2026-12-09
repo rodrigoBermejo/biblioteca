@@ -10,23 +10,30 @@ documentación tropieza. P2: mejora que la lista no pide.
 **Estado de partida:** `pytest backend` → `35 passed`; `alembic heads` → `31404f4d27b2 (head)`, una
 sola cabeza; `alembic check` → `No new upgrade operations detected.`
 
+**Estado al cerrar (2026-12-09, rama `feat/entrega-final`):** todos los P0 y P1 resueltos.
+`pytest backend` → `62 passed`; `alembic heads` → `c938ff71806f (head)`, una sola cabeza;
+`alembic check` → `No new upgrade operations detected.` Queda abierto solo H12 (P2, fuera de la
+entrega). Commits: H1 `c38ac9e`, H2 `00fa649`, H8 `aa75984`, H3 y H7 `cdf8e77`, H6 `d2f4638` y
+`d8933f1`, H4 `72389fb`, H13 `b3dda74`; H5 se repartió entre esos pasos y H11 se fue documentando en
+cada uno.
+
 ## Resumen
 
 | ID | Prioridad | Título | Tamaño | Depende de | Paso |
 |---|---|---|---|---|---|
-| H1 | P0 | Falta la entidad `Categoria` | S | — | 1 |
-| H2 | P0 | `Libro` no tiene `categoria_id` | M | H1 | 2 |
-| H8 | P0 | El front no manda `categoria_id` al crear un libro | M | H2 | 3 |
-| H3 | P0 | `Prestamo` no tiene `fecha_devolucion` | S | — | 4 |
-| H7 | P0 | La semilla presta el mismo libro a dos personas a la vez | S | H3 | 4 |
-| H5 | P0 | Faltan GET de categorías, usuarios, préstamos, reseñas y bibliotecario | M | H1, H3, H4 | 1, 4, 7, 8 |
-| H6 | P0 | No se puede crear un préstamo ni registrar su devolución | L | H3 | 5, 6 |
-| H4 | P0 | Falta la entidad `Resena` | M | — | 7 |
-| H13 | P0 | "Un solo bibliotecario" no está protegido por ninguna prueba | S | — | 8 |
+| H1 | P0 | Falta la entidad `Categoria` | S | — | 1 · **resuelto** |
+| H2 | P0 | `Libro` no tiene `categoria_id` | M | H1 | 2 · **resuelto** |
+| H8 | P0 | El front no manda `categoria_id` al crear un libro | M | H2 | 3 · **resuelto** |
+| H3 | P0 | `Prestamo` no tiene `fecha_devolucion` | S | — | 4 · **resuelto** |
+| H7 | P0 | La semilla presta el mismo libro a dos personas a la vez | S | H3 | 4 · **resuelto** |
+| H5 | P0 | Faltan GET de categorías, usuarios, préstamos, reseñas y bibliotecario | M | H1, H3, H4 | 1, 4, 7, 8 · **resuelto** |
+| H6 | P0 | No se puede crear un préstamo ni registrar su devolución | L | H3 | 5, 6 · **resuelto** |
+| H4 | P0 | Falta la entidad `Resena` | M | — | 7 · **resuelto** |
+| H13 | P0 | "Un solo bibliotecario" no está protegido por ninguna prueba | S | — | 8 · **resuelto** |
 | H14 | P1 | Un clon nuevo instala otra versión de `opentelemetry-api` y pytest sale con un warning | S | — | Fase 2 · **resuelto** |
 | H10 | P1 | El README falla si se sigue al pie de la letra | S | — | Fase 2 · **resuelto** |
 | H9 | P1 | pytest en un clon sin `backend/.env` no corre ninguna prueba | S | — | Fase 2 · **resuelto** |
-| H11 | P1 | Contrato, arquitectura y CLAUDE.md sin las entidades nuevas | M | H1–H8 | cada paso y 9 |
+| H11 | P1 | Contrato, arquitectura y CLAUDE.md sin las entidades nuevas | M | H1–H8 | cada paso y 9 · **resuelto** |
 | H12 | P2 | Sin `POST /resenas` ni vista de préstamos en el front | L | H4, H6 | fuera de la entrega |
 
 
@@ -245,3 +252,27 @@ Medido siguiéndolo en un clon limpio (`git clone . "$env:TEMP\biblioteca-readme
   3. Filtro por categoría en el catálogo.
 - **Criterio de aceptación:** pendiente de definir si se retoma.
 - **Depende de:** H4, H6.
+
+## H15 · La regla "un libro no se presta dos veces" la cuida la API, no la base — P2 · S
+
+- **Evidencia:** `Circulacion.prestar()` revisa que no haya un préstamo abierto antes de crear otro
+  (`backend/app/circulacion.py`). Dos peticiones exactamente al mismo tiempo podrían pasar las dos esa
+  revisión. Con una sola bibliotecaria en el mostrador es improbable, pero la base no lo impide.
+- **Por qué no se hizo:** la forma segura es un índice único parcial
+  (`CREATE UNIQUE INDEX ... ON prestamos (libro_id) WHERE fecha_devolucion IS NULL`), y la base de
+  desarrollo de Rodrigo todavía tiene a Pedro Páramo con dos préstamos abiertos (datos sembrados antes
+  de la regla): esa migración fallaría ahí. Arreglar esos datos es decisión de Rodrigo (H16).
+- **Cómo resolverlo:** después de H16, migración con el índice parcial y una prueba que intente
+  insertar dos préstamos abiertos del mismo libro y espere `IntegrityError`.
+- **Depende de:** H16.
+
+## H16 · La base de desarrollo conserva datos de antes de las reglas nuevas — P2 · S
+
+- **Evidencia (medido el 2026-12-09):** en `biblioteca`, Pedro Páramo tiene dos préstamos sin
+  `fecha_devolucion` (Karla y Beto), y hay un libro id 5 "Libro de prueba del front (2a ed.)" creado al
+  probar el front; los 4 libros que existían antes del paso 2 quedaron en la categoría "Sin categoría".
+  Una base nueva (clon o `--desde-cero`) ya sale bien: el préstamo de Beto devuelto y cada libro en su
+  categoría.
+- **Cómo resolverlo:** `python iniciar.py --desde-cero` (borra y vuelve a sembrar la base de
+  desarrollo; pide escribir su nombre). Es decisión de Rodrigo: borra lo que haya capturado a mano.
+- **Depende de:** nada.

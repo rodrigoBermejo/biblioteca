@@ -132,12 +132,14 @@ biblioteca/
     │   ├── api.py           rutas de FastAPI
     │   ├── basedatos.py     motor, sesiones, y crear o borrar una base
     │   ├── catalogo.py      lógica de dominio de los libros
+    │   ├── circulacion.py   préstamos y devoluciones
     │   ├── config.py        lee el .env con pydantic-settings
     │   ├── esquemas.py      modelos de Pydantic (entrada y salida)
     │   ├── excepciones.py   errores de dominio
     │   ├── ia.py            el recomendador: le pide a Gemini hasta 3 libros del catálogo
     │   ├── modelos.py       tablas de la base
-    │   └── seguridad.py     contraseñas con bcrypt y tokens JWT
+    │   ├── seguridad.py     contraseñas con bcrypt y tokens JWT
+    │   └── web/             el front: index.html, estilos.css y app.js
     ├── alembic/ · alembic.ini   migraciones del esquema
     ├── preparacion.py   crea, migra y siembra una base (lo usan iniciar.py y las pruebas)
     ├── semilla.py       los datos de demo
@@ -154,12 +156,24 @@ biblioteca/
 | `POST` | `/login` | No (es la que lo entrega) |
 | `GET` | `/autores` | No |
 | `GET` | `/editoriales` | No |
+| `GET` | `/categorias` | No |
 | `GET` | `/libros?skip=0&limit=10&autor_id=` | No |
 | `GET` | `/libros/{id}` | No |
 | `POST` | `/libros` | Sí |
 | `PUT` | `/libros/{id}` | Sí |
 | `DELETE` | `/libros/{id}` | Sí |
+| `GET` | `/resenas?libro_id=` | No |
+| `GET` | `/usuarios` | Sí (datos personales) |
+| `GET` | `/prestamos?activos=` | Sí (datos personales) |
+| `POST` | `/prestamos` | Sí |
+| `PATCH` | `/prestamos/{id}/devolucion` | Sí |
+| `GET` | `/bibliotecarios/yo` | Sí |
 | `POST` | `/recomendaciones` | Sí |
+
+El modelo tiene ocho entidades: `Autor`, `Editorial`, `Categoria`, `Libro`, `Usuario`, `Prestamo`,
+`Resena` y `Bibliotecario`. Un préstamo sigue abierto mientras su `fecha_devolucion` sea nula; un libro
+prestado no se vuelve a prestar hasta que se registra su devolución. Hay una sola bibliotecaria: la
+siembra el `.env` y no hay ruta para crear otra.
 
 En `/` está el front: abre <http://127.0.0.1:8000/> para ver el catálogo y entrar al panel con el
 correo y la contraseña de la bibliotecaria del `.env`. Es HTML, CSS y JavaScript sin build, en
