@@ -1,4 +1,5 @@
 import pytest
+from app import ia
 from app.config import configuracion
 from preparacion import preparar_base
 from sqlalchemy import create_engine
@@ -27,3 +28,21 @@ def motor_de_pruebas():
     motor = create_engine(url)
     yield motor
     motor.dispose()
+
+
+@pytest.fixture(autouse=True)
+def nadie_llama_a_gemini(monkeypatch):
+    """Ninguna prueba habla con Gemini de verdad: sin internet y sin gastar créditos.
+
+    Si algo intenta crear un cliente real, se anota y la prueba falla al terminar. No basta con
+    lanzar un error ahí mismo: recomendar() lo atraparía y lo convertiría en un 502.
+    """
+    intentos = []
+
+    def cliente_prohibido(*args, **kwargs):
+        intentos.append(kwargs)
+        raise RuntimeError("Una prueba intentó crear un cliente real de Gemini")
+
+    monkeypatch.setattr(ia.genai, "Client", cliente_prohibido)
+    yield
+    assert not intentos, "Una prueba intentó llamar a Gemini de verdad"

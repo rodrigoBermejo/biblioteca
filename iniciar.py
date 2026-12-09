@@ -44,7 +44,8 @@ def preparar_env() -> None:
     print(f"No había {ARCHIVO_ENV}, así que lo copié de {PLANTILLA_ENV.name}.")
     print("La CLAVE_SECRETA ya es aleatoria. REVISA el archivo antes de seguir usándolo:")
     print("  - URL_BASE_DE_DATOS y URL_BASE_DE_PRUEBAS: usuario y contraseña de tu PostgreSQL.")
-    print("  - CONTRASENA_BIBLIOTECARIA: la contraseña con la que vas a iniciar sesión.\n")
+    print("  - CONTRASENA_BIBLIOTECARIA: la contraseña con la que vas a iniciar sesión.")
+    print("  - GEMINI_API_KEY (opcional): la key de Gemini para el recomendador; ver README.\n")
 
 
 def importar_backend():

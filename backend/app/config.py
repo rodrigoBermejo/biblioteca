@@ -22,6 +22,9 @@ class Configuracion(BaseSettings):
     minutos_vigencia: int = Field(gt=0)
     correo_bibliotecaria: str
     contrasena_bibliotecaria: str
+    # Opcionales: sin key la API arranca igual y solo /recomendaciones responde 503.
+    gemini_api_key: str = ""
+    modelo_gemini: str = "gemini-3.5-flash-lite"
 
 
 def cargar_configuracion(archivo_env: Path = RUTA_ENV) -> Configuracion:
